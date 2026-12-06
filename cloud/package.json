@@ -1,0 +1,12 @@
+{
+  "name": "locational-pro-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "node -e \"require('fs').copyFileSync('src/worker.js','site/_worker.js')\" && wrangler pages deploy --branch main --commit-dirty=true",
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

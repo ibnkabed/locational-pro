@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="lpro" content="{{SECRET}}">
+<title>Locational Pro</title>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></g></symbol>
+  <symbol id="i-phone-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 21.5H8.5a2.5 2.5 0 0 1-2.5-2.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 18 5v5"/><circle cx="16.5" cy="16.5" r="3"/><path d="M18.7 18.7l2.3 2.3"/></g></symbol>
+  <symbol id="i-phone-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 21.5H8.5A2.5 2.5 0 0 1 6 19V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 18 5v7"/><path d="M18 15v6M15 18h6"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-tack" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3H7l3-3z"/><path d="M12 12v8"/></g></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M14 9l2 2"/></g></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand"><svg class="ico"><use href="#i-pin"/></svg><span>Locational <b class="pro">Pro</b></span></div>
+  <button id="keybtn" class="sq" title="License"><svg class="ico"><use href="#i-key"/></svg></button>
+  <button id="devbtn" class="sq" title="Find the iPhone"><svg class="ico"><use href="#i-phone-search"/></svg></button>
+  <button id="add" class="sq" title="Add a new iPhone by cable"><svg class="ico"><use href="#i-phone-plus"/></svg></button>
+  <button id="reset" class="sq home" title="Restore real location"><svg class="ico"><use href="#i-pin"/></svg></button>
+</header>
+
+<div id="trialbar" class="trialbar" hidden>
+  <span class="grow">Free trial · <b id="trialleft">60:00</b> left</span>
+  <button id="trialbuy" class="link">Subscribe</button>
+</div>
+
+<button id="devrow" class="devrow" type="button">
+  <span id="dot" class="dot"></span>
+  <span id="devname" class="grow">Looking for the iPhone…</span>
+  <span id="devconn" class="muted"></span>
+  <svg class="ico small muted"><use href="#i-down"/></svg>
+</button>
+<ul id="devlist" class="devlist" hidden></ul>
+
+<section class="pinned">
+  <svg class="ico tack"><use href="#i-tack"/></svg>
+  <div class="grow clip">
+    <div id="pinname" class="pname">No pinned place yet</div>
+    <div id="pincoord" class="muted small-text"></div>
+  </div>
+  <button id="pingo" class="go" disabled>Go</button>
+  <button id="star" class="sq" title="Favorites"><svg class="ico"><use href="#i-star"/></svg></button>
+</section>
+
+<form id="search" class="search">
+  <input id="q" type="search" placeholder="Search a place, or paste coordinates or a Google Maps link" autocomplete="off">
+</form>
+
+<div class="mapwrap">
+  <div id="map"></div>
+  <ul id="results" class="overlay list" hidden></ul>
+  <div id="favpanel" class="overlay" hidden>
+    <div class="fhead"><svg class="ico star"><use href="#i-star"/></svg><span class="grow">Favorites</span>
+      <button id="favclose" class="icon-btn" title="Close"><svg class="ico small"><use href="#i-x"/></svg></button></div>
+    <ul id="favs" class="list"></ul>
+    <p id="nofav" class="muted small-text">Every place you go to is saved here by itself.</p>
+  </div>
+  <div id="pickbar" class="pickbar" hidden>
+    <code id="picked">—</code>
+    <button id="go" class="go">Go here</button>
+  </div>
+  <div id="lock" class="overlay lock" hidden>
+    <svg class="ico big"><use href="#i-key"/></svg>
+    <h2 id="locktitle">Locational Pro</h2>
+    <p id="lockmsg" class="muted"></p>
+    <button id="buy" class="go wide">Subscribe — $5 / month</button>
+    <form id="keyform" class="keyform">
+      <input id="key" type="text" placeholder="License key from your receipt" autocomplete="off" spellcheck="false">
+      <button class="go" type="submit">Activate</button>
+    </form>
+    <p id="keymsg" class="msg"></p>
+    <button id="lockclose" class="link" hidden>Back</button>
+    <p class="muted small-text">One key works on one PC. Locational Pro needs an internet connection.</p>
+  </div>
+</div>
+
+<p id="msg" class="msg" role="status"></p>
+
+<div id="ask" class="ask" hidden>
+  <div class="askbox">
+    <p id="asktext"></p>
+    <input id="askinput" type="text" hidden>
+    <div class="askrow"><button id="askno" class="sq wide-btn">Cancel</button><button id="askyes" class="go">OK</button></div>
+  </div>
+</div>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

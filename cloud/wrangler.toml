@@ -1,0 +1,17 @@
+name = "locational-pro"
+# Cloudflare Pages project (address locational-pro.pages.dev). The worker is src/worker.js, copied to
+# site/_worker.js by "npm run deploy" (Pages advanced mode: every request goes through it).
+pages_build_output_dir = "./site"
+compatibility_date = "2026-11-01"
+[[d1_databases]]
+binding = "DB"
+database_name = "locational-pro"
+database_id = "d6d7d034-1ab6-4766-a90b-42e791b9d06e"
+
+[vars]
+# "0": the site answers only to the preview link. "1": public.
+LAUNCHED = "1"
+MIN_VERSION = "1.0.0"
+GUMROAD_PRODUCT_ID = "-KRTfvOYWDByy2ayRAlLZg=="
+BUY_URL = "https://ibnkabed.gumroad.com/l/locational-pro"
+# Secrets (wrangler pages secret put): SIGNING_KEY, PREVIEW_KEY, ALLOW_MACHINES

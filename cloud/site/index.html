@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locational Pro — iPhone location simulation for developers, on Windows</title>
+<meta name="description" content="Set your iPhone's GPS location from your Windows PC over Wi-Fi. A developer tool for testing location-based apps. One-hour free trial, then $5 a month.">
+<link rel="icon" href="/img/icon.png">
+<style>
+:root { --bg: #0b1220; --card: #121b2e; --line: #22304d; --text: #eef3fb; --muted: #9fb0cc; --accent: #0a84ff; --ok: #34c759; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+a { color: var(--accent); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+header.nav { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+header.nav img { width: 36px; height: 36px; border-radius: 9px; }
+header.nav .name { font-weight: 700; font-size: 19px; flex: 1; }
+header.nav .name b { color: var(--accent); }
+.btn { display: inline-block; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 650;
+  padding: 13px 22px; text-decoration: none; cursor: pointer; }
+.btn:hover { filter: brightness(1.12); }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+.btn.small { padding: 8px 14px; font-size: 15px; border-radius: 10px; }
+.hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; padding: 46px 0 30px; }
+.tag { display: inline-block; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700;
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 16px 0 14px; letter-spacing: -.02em; }
+h2 { font-size: 30px; margin: 0 0 8px; letter-spacing: -.01em; }
+.lead { color: var(--muted); font-size: 19px; margin: 0 0 24px; max-width: 34em; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.note { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.compat { margin-top: 18px; padding: 12px 16px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; display: inline-block; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.compat b { color: #eef3fb; font-size: 17px; }
+.shot { justify-self: center; width: min(100%, 330px); border-radius: 18px; border: 1px solid var(--line);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55); display: block; }
+section { padding: 46px 0; border-top: 1px solid var(--line); }
+.sub { color: var(--muted); margin: 0 0 26px; }
+video { width: 100%; border-radius: 16px; border: 1px solid var(--line); background: #000; display: block; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.card h3 { margin: 0 0 6px; font-size: 18px; }
+.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.steps .card::before { counter-increment: s; content: counter(s); display: inline-flex; width: 30px; height: 30px; border-radius: 50%;
+  align-items: center; justify-content: center; background: var(--accent); font-weight: 700; margin-bottom: 10px; }
+.price { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.price .card.main { border-color: var(--accent); }
+.amount { font-size: 44px; font-weight: 750; letter-spacing: -.02em; }
+.amount small { font-size: 17px; color: var(--muted); font-weight: 500; }
+ul.ticks { list-style: none; padding: 0; margin: 14px 0 20px; }
+ul.ticks li { padding-left: 26px; position: relative; margin: 6px 0; color: var(--muted); }
+ul.ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
+.req { columns: 2; column-gap: 40px; color: var(--muted); padding-left: 20px; }
+.req li { margin-bottom: 8px; break-inside: avoid; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+summary { cursor: pointer; font-weight: 650; }
+details p { color: var(--muted); margin: 10px 0 2px; }
+footer { border-top: 1px solid var(--line); padding: 28px 0 46px; color: var(--muted); font-size: 14px; }
+footer p { margin: 6px 0; }
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; } .grid, .steps, .price { grid-template-columns: 1fr; } .req { columns: 1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <img src="/img/icon.png" alt="">
+    <div class="name">Locational <b>Pro</b></div>
+    <a class="btn small ghost" href="#pricing">Pricing</a>
+    <a class="btn small" href="/download/LocationalPro-Setup.exe">Download</a>
+  </header>
+
+  <div class="hero">
+    <div>
+      <span class="tag">Developer tool · Windows</span>
+      <h1>Set your iPhone's location from your PC.</h1>
+      <p class="lead">Locational Pro simulates GPS location on your iPhone over Wi-Fi, using Apple's own developer location service. Test location-based apps from your desk: pick a point on the map and the whole phone is there. One click brings the real location back.</p>
+      <div class="cta">
+        <a class="btn" href="/download/LocationalPro-Setup.exe">Download for Windows</a>
+        <a class="btn ghost" href="#video">Watch how it works</a>
+      </div>
+      <p class="note">Free for one hour, then $5 a month. No jailbreak. No cable after the first pairing.</p>
+      <p class="compat"><b>Works with iOS 17.4 or later</b><br>iPhone XS, XR and every newer iPhone</p>
+    </div>
+    <img class="shot" src="/img/window.png" alt="The Locational Pro window: a map, the paired iPhone, a pinned place and the Go button">
+  </div>
+
+  <section id="video">
+    <h2>See it work</h2>
+    <p class="sub">The window lives beside the clock. Search a place, press Go, and the iPhone moves.</p>
+    <video controls preload="metadata" playsinline poster="/img/poster.jpg" src="/video/demo.mp4"></video>
+  </section>
+
+  <section>
+    <h2>Built for testing location-based apps</h2>
+    <p class="sub">For developers and QA: geofencing, region-specific content, delivery and ride apps, maps, AR and location-based games.</p>
+    <div class="grid">
+      <div class="card"><h3>System-wide location</h3><p>The simulated fix is the iPhone's location for every app, exactly as when you debug with Xcode — without a Mac.</p></div>
+      <div class="card"><h3>Over Wi-Fi</h3><p>Pair once by cable. After that the phone is reached on the same Wi-Fi network, cable unplugged.</p></div>
+      <div class="card"><h3>One-click restore</h3><p>The restore button returns the real GPS location at once and leaves nothing of the simulated one.</p></div>
+      <div class="card"><h3>Search, paste, click</h3><p>Search a place by name, paste coordinates or a Google Maps link, or click anywhere on the map.</p></div>
+      <div class="card"><h3>Favorites</h3><p>Every place you use is saved by itself. Pin the one you test most and go there with one press.</p></div>
+      <div class="card"><h3>Out of your way</h3><p>A small window above the clock. The tray icon shows the state: real location, changed location, no phone.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <p class="sub">About two minutes the first time.</p>
+    <div class="steps">
+      <div class="card"><h3>Install</h3><p>Install Locational Pro and the free Apple Devices app from the Microsoft Store.</p></div>
+      <div class="card"><h3>Pair</h3><p>Connect the iPhone by cable once, tap Trust, and turn on Developer Mode in Settings.</p></div>
+      <div class="card"><h3>Pick a place</h3><p>Search or click on the map, then press Go. The free hour starts when the iPhone is paired.</p></div>
+      <div class="card"><h3>Restore</h3><p>Press the restore button, or quit the app: the iPhone is back at its real location.</p></div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2>Pricing</h2>
+    <p class="sub">Try everything first. Subscribe only if it fits your work.</p>
+    <div class="price">
+      <div class="card">
+        <h3>Free trial</h3>
+        <div class="amount">1 hour</div>
+        <ul class="ticks"><li>Every feature</li><li>Starts when your iPhone is paired</li><li>No card, no account</li></ul>
+        <a class="btn ghost" href="/download/LocationalPro-Setup.exe">Download</a>
+      </div>
+      <div class="card main">
+        <h3>Locational Pro</h3>
+        <div class="amount">$5 <small>/ month</small></div>
+        <ul class="ticks"><li>License key shown right after payment and in your receipt</li><li>One key works on one PC</li><li>Cancel any time; it runs to the end of the paid month</li></ul>
+        <a class="btn" id="buy" href="#pricing">Subscribe</a>
+        <p class="note">Secure checkout by Gumroad: cards and PayPal.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Requirements</h2>
+    <ul class="req">
+      <li>Windows 10 or 11, 64-bit</li>
+      <li>The Apple Devices app (free, Microsoft Store)</li>
+      <li>iOS 17.4 or later: iPhone XS, XR and every newer iPhone</li>
+      <li>Developer Mode turned on in the iPhone's Settings</li>
+      <li>PC and iPhone on the same Wi-Fi network</li>
+      <li>An internet connection while the app is in use</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Windows says “Windows protected your PC” when I run the installer</summary><p>Locational Pro is new, so Windows SmartScreen does not know it yet. Click “More info”, then “Run anyway”.</p></details>
+    <details><summary>Can I use my key on a second PC?</summary><p>No. A license key is bound to the first PC it is activated on and cannot be moved. Use the free hour on the PC you plan to keep it on.</p></details>
+    <details><summary>Does it work offline?</summary><p>No. Locational Pro checks the trial or the subscription online, so it needs an internet connection while you use it.</p></details>
+    <details><summary>What happens when I cancel?</summary><p>The app keeps working until the end of the month you paid for, then asks for an active subscription.</p></details>
+    <details><summary>Is my location or my phone's identity sent anywhere?</summary><p>No. The places you pick stay on your PC. The service only receives anonymous hashes of the PC and the iPhone, to count the trial and bind the key to one PC.</p></details>
+    <details><summary>Where is it available?</summary><p>Locational Pro is not offered in some countries. If it is not available in yours, this site and the app tell you so before any payment.</p></details>
+  </section>
+
+  <footer>
+    <p><b>Developer tool.</b> Locational Pro is made for testing your own apps on devices you own. You are responsible for following the terms of the apps and services you use it with.</p>
+    <p>iPhone, iPad and Xcode are trademarks of Apple Inc. Locational Pro is not affiliated with or endorsed by Apple.</p>
+    <p id="source">Free software under the GNU GPL v3. <a href="https://github.com/ibnkabed/locational-pro" style="color:inherit">Source code on GitHub</a>.</p>
+    <p>Copyright (c) 2026 IbnKabed</p>
+  </footer>
+</div>
+<script>
+fetch("/site-config.json").then((r) => r.json()).then((c) => {
+  if (c.buy_url) document.getElementById("buy").href = c.buy_url;
+}).catch(() => {});
+</script>
+</body>
+</html>
