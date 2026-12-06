@@ -1,60 +1,37 @@
-# Locational Pro
+<p align="center">
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/icon.png" width="96" alt="Locational Pro"></a>
+</p>
 
-A developer tool for Windows that sets the GPS location of your iPhone from your PC, over Wi-Fi, using Apple's own developer location service. Test location-based apps from your desk: pick a point on the map, press **Go**, and the whole phone reports that location. One click brings the real location back.
+<h1 align="center">Locational Pro</h1>
 
-**Download and subscribe:** https://locational-pro.pages.dev
+<p align="center">
+  <b>Set your iPhone's location from your PC.</b><br>
+  Pick a point on the map, press Go, and the whole phone is there.<br>
+  Over Wi-Fi. No jailbreak. One click brings the real location back.
+</p>
 
-<p align="center"><img src="cloud/site/img/window.png" width="330" alt="The Locational Pro window: the paired iPhone, a pinned place, the map and the Go button"></p>
+<p align="center">
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/download.svg" width="300" alt="Download for Windows"></a>
+</p>
 
-- A small window above the clock; the tray icon shows the state.
-- Search a place, paste coordinates or a Google Maps link, or click the map.
-- Favorites and recent places.
-- No jailbreak. No cable after the first pairing.
+<p align="center">
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/demo.gif" width="760" alt="Locational Pro in 48 seconds: pair the iPhone, search a place, press Go, restore the real location"></a>
+</p>
 
-## How it works
+<p align="center">
+  <b>A developer tool for testing location-based apps</b><br>
+  Geofencing · region-specific content · delivery and ride apps · maps · AR
+</p>
 
-| 1. Pair | 2. Find | 3. Go | 4. Restore |
-|---|---|---|---|
-| <img src="video/stills/01-paired.png" width="200" alt="The paired iPhone"> | <img src="video/stills/03-results.png" width="200" alt="Search results"> | <img src="video/stills/05-moved.png" width="200" alt="The iPhone moved"> | <img src="video/stills/08-restored.png" width="200" alt="Real location restored"> |
-| Connect the iPhone by cable once. After that it is reached over Wi-Fi. | Type a place, paste coordinates or a Google Maps link, or click the map. | Press Go: the whole phone reports the new location, in every app. | One click brings the real location back. |
+<p align="center">
+  Works with <b>iOS 17.4 or later</b> · iPhone XS, XR and every newer iPhone · Windows 10 and 11
+</p>
 
-It is a developer tool: use it to test your own apps on devices you own (geofencing, region-specific content, delivery and ride apps, maps, AR).
+<p align="center">
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/site.svg" width="300" alt="Try it free for one hour"></a><br>
+  <sub>Then $5 a month. Cancel any time.</sub>
+</p>
 
-## Install
+<h3 align="center"><a href="https://locational-pro.pages.dev">locational-pro.pages.dev</a></h3>
 
-1. Download `LocationalPro-Setup.exe` from https://locational-pro.pages.dev and run it (no administrator rights needed).
-2. Install the free Apple Devices app from the Microsoft Store.
-3. On the iPhone turn on Settings > Privacy & Security > Developer Mode.
-4. Open Locational Pro from its icon beside the clock, connect the iPhone by cable once and accept "Trust This Computer".
-
-## Requirements
-
-- Windows 10 or 11, 64-bit
-- The Apple Devices app (free, Microsoft Store)
-- iOS 17.4 or later: iPhone XS, XR and every newer iPhone
-- Developer Mode turned on in the iPhone's Settings
-- PC and iPhone on the same Wi-Fi network
-- An internet connection while the app is in use
-
-## Pricing
-
-Free for one hour, then $5 a month. A license key works on one PC. The app checks its license online and does not work offline.
-
-## Source
-
-This repository holds the source of the app (`app/`), its license service and site (`cloud/`) and the build tools (`tools/`).
-
-```
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m pytest -q app\tests
-.venv\Scripts\python tools\build.py app
-```
-
-`tools\build.py setup` builds the installer and needs Inno Setup 6.
-
-## License
-
-Locational Pro is free software under the GNU General Public License v3.0; see `LICENSE` and `NOTICE`. It is built on [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) (GPL-3.0).
-
-Copyright (c) 2026 IbnKabed
+<p align="center"><sub>Copyright (c) 2026 IbnKabed · Free software under the GNU GPL v3 (see <code>LICENSE</code> and <code>NOTICE</code>)</sub></p>
