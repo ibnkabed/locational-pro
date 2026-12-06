@@ -4,10 +4,28 @@ A developer tool for Windows that sets the GPS location of your iPhone from your
 
 **Download and subscribe:** https://locational-pro.pages.dev
 
+<p align="center"><img src="cloud/site/img/window.png" width="330" alt="The Locational Pro window: the paired iPhone, a pinned place, the map and the Go button"></p>
+
 - A small window above the clock; the tray icon shows the state.
 - Search a place, paste coordinates or a Google Maps link, or click the map.
 - Favorites and recent places.
 - No jailbreak. No cable after the first pairing.
+
+## How it works
+
+| 1. Pair | 2. Find | 3. Go | 4. Restore |
+|---|---|---|---|
+| <img src="video/stills/01-paired.png" width="200" alt="The paired iPhone"> | <img src="video/stills/03-results.png" width="200" alt="Search results"> | <img src="video/stills/05-moved.png" width="200" alt="The iPhone moved"> | <img src="video/stills/08-restored.png" width="200" alt="Real location restored"> |
+| Connect the iPhone by cable once. After that it is reached over Wi-Fi. | Type a place, paste coordinates or a Google Maps link, or click the map. | Press Go: the whole phone reports the new location, in every app. | One click brings the real location back. |
+
+It is a developer tool: use it to test your own apps on devices you own (geofencing, region-specific content, delivery and ride apps, maps, AR).
+
+## Install
+
+1. Download `LocationalPro-Setup.exe` from https://locational-pro.pages.dev and run it (no administrator rights needed).
+2. Install the free Apple Devices app from the Microsoft Store.
+3. On the iPhone turn on Settings > Privacy & Security > Developer Mode.
+4. Open Locational Pro from its icon beside the clock, connect the iPhone by cable once and accept "Trust This Computer".
 
 ## Requirements
 
