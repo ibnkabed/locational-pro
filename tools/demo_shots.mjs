@@ -37,6 +37,14 @@ await page.waitForFunction(() => document.getElementById("msg").textContent.incl
 await settle(2500);
 await shot("moved");
 
+// the saved phones: the iPhone and the Android phone; the rest of the tour runs on the Android phone
+await page.click("#devrow");
+await sleep(600);
+await shot("phones");
+await page.click("#devlist li >> nth=1");
+await page.waitForFunction(() => document.getElementById("devname").textContent.includes("Android"), null, { timeout: 15000 });
+await settle(1200);
+
 // a few more places so the favorites list is not empty
 for (const [q, pick] of [["Shibuya Crossing, Tokyo", 0], ["Times Square, New York", 0], ["Sydney Opera House", 0]]) {
   await page.fill("#q", q); await page.press("#q", "Enter");

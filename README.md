@@ -5,9 +5,9 @@
 <h1 align="center">Locational Pro</h1>
 
 <p align="center">
-  <b>Set your iPhone's location from your PC.</b><br>
+  <b>Set your iPhone's or Android phone's location from your PC.</b><br>
   Pick a point on the map, press Go, and the whole phone is there.<br>
-  Over Wi-Fi. No jailbreak. One click brings the real location back.
+  Over Wi-Fi. No jailbreak, no root, nothing installed on the phone. One click brings the real location back.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://locational-pro.pages.dev"><img src=".github/readme/demo.gif" width="760" alt="Locational Pro in 48 seconds: pair the iPhone, search a place, press Go, restore the real location"></a>
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/demo.gif" width="760" alt="Locational Pro in 53 seconds: pair an iPhone or an Android phone, search a place, press Go, restore the real location"></a>
 </p>
 
 <p align="center">
@@ -24,7 +24,9 @@
 </p>
 
 <p align="center">
-  Works with <b>iOS 17.4 or later</b> · iPhone XS, XR and every newer iPhone · Windows 10 and 11
+  <b>iPhone:</b> iOS 17.4 or later · iPhone XS, XR and every newer iPhone<br>
+  <b>Android:</b> Android 12 or later<br>
+  Windows 10 and 11
 </p>
 
 <p align="center">

@@ -1,9 +1,9 @@
 // Locational Pro service: the site, the download, and the access API the app talks to.
 //
 // Access: the app sends its PC id (a hash), its license key if it has one, and the hash of the
-// paired iPhone. The answer is a short-lived signed token (Ed25519), or the reason it was refused.
-//  - Trial: one hour, counted here, tied to the PC and to the iPhone, started on the app's request
-//    once an iPhone is paired.
+// paired phone (iPhone or Android). The answer is a short-lived signed token (Ed25519), or the reason it was refused.
+//  - Trial: one hour, counted here, tied to the PC and to the phone, started on the app's request
+//    once a phone is paired.
 //  - License: a Gumroad license key of the monthly membership, bound to the first PC that uses it.
 // Region: requests from the blocked countries are refused everywhere (site, download, video, API).
 // Before launch the site answers only to the preview link; the API stays up for the test builds.

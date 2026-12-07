@@ -12,3 +12,7 @@ General Public License (LICENSE) for more details.
 Locational Pro uses, among others: pymobiledevice3 (GPL-3.0), pywebview (BSD-3-Clause),
 pystray (LGPL-3.0), FastAPI (MIT), Uvicorn (BSD-3-Clause), Pillow (MIT-CMU), Leaflet (BSD-2-Clause).
 Map data (c) OpenStreetMap contributors.
+
+For Android phones Locational Pro runs adb, part of Google's Android SDK Platform-Tools. adb is not
+distributed with Locational Pro: the copy of an Android SDK already on the PC is used, or the app
+downloads the Platform-Tools from Google the first time an Android phone is added.

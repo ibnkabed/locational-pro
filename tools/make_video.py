@@ -22,19 +22,19 @@ FONTS = Path(r"C:\Windows\Fonts")
 FLUID = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "FluidSynth"
 
 SCENES = [   # still (None = card), seconds, label, title, text
-    (None, 3.6, "", "Locational Pro", "Set your iPhone's location from your PC"),
-    ("01-paired", 4.6, "STEP 1 · PAIR", "Pair your iPhone once", "Connect it by cable one time. After that it is reached over Wi-Fi."),
+    (None, 3.6, "", "Locational Pro", "Set your phone's location from your PC\niPhone and Android"),
+    ("01-paired", 4.6, "STEP 1 · PAIR", "Pair your phone once", "iPhone or Android. Connect it by cable one time; after that it is reached over Wi-Fi."),
     ("03-results", 4.2, "STEP 2 · FIND", "Search any place", "Type a name, paste coordinates or a Google Maps link, or click the map."),
     ("04-picked", 4.0, "STEP 2 · FIND", "Check it on the map", "Nothing moves until you press Go."),
-    ("05-moved", 5.0, "STEP 3 · GO", "Press Go. The iPhone is there.", "The whole phone reports the new location, in every app."),
-    ("06-tokyo", 4.2, "STEP 3 · GO", "Anywhere, in a second", "Paris, Tokyo, New York. Test every region from your desk."),
-    ("07-favorites", 4.4, "FAVORITES", "Places save themselves", "Pin the one you test most and go there with one press."),
-    ("08-restored", 4.6, "STEP 4 · RESTORE", "One click brings the real location back", "Nothing of the simulated location is left on the phone."),
-    ("09-subscribe", 4.4, "PRICING", "One hour free", "Then $5 a month. Cancel any time."),
-    ("11-licensed", 4.2, "PRICING", "One key, one PC", "Paste the key from your receipt and keep working."),
-    (None, 4.4, "", "Locational Pro", "A developer tool for testing location-based apps\nWorks with iOS 17.4 or later\niPhone XS, XR and every newer iPhone"),
+    ("05-moved", 5.0, "STEP 3 · GO", "Press Go. The phone is there.", "The whole phone reports the new location, in every app."),
+    ("06-phones", 4.4, "IPHONE AND ANDROID", "Every phone you test on", "Saved phones stay in the list. Pick one and it is the one that moves."),
+    ("07-tokyo", 4.6, "ANDROID", "The same on Android", "Android 12 or later, through USB debugging. Nothing is installed on the phone."),
+    ("08-favorites", 4.4, "FAVORITES", "Places save themselves", "Pin the one you test most and go there with one press."),
+    ("09-restored", 4.6, "STEP 4 · RESTORE", "One click brings the real location back", "Nothing of the simulated location is left on the phone."),
+    ("10-subscribe", 4.4, "PRICING", "One hour free", "Then $5 a month for iPhone and Android. Cancel any time."),
+    ("12-licensed", 4.2, "PRICING", "One key, one PC", "Paste the key from your receipt and keep working."),
+    (None, 4.6, "", "Locational Pro", "A developer tool for testing location-based apps\niPhone: iOS 17.4 or later · iPhone XS, XR and newer\nAndroid: Android 12 or later"),
 ]
-
 
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / name), size)

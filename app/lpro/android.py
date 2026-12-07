@@ -199,13 +199,17 @@ class Android:
         if not self.adb:
             raise AdbError(WHY["adb"])
         try:
-            done = subprocess.run([self.adb, *args], input=stdin, capture_output=True, text=True, timeout=timeout,
-                                  encoding="utf-8", errors="replace", **_hidden())
+            # Bytes, not text: in text mode Windows would send the script's line ends as CR LF, and the
+            # phone's shell would read every command with a stray CR.
+            done = subprocess.run([self.adb, *args], input=(stdin or "").encode("utf-8"), capture_output=True,
+                                  timeout=timeout, **_hidden())
         except (OSError, subprocess.TimeoutExpired) as error:
             raise AdbError(f"adb {args[0] if args else ''}: {error.__class__.__name__}") from error
+        out = done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
         if done.returncode != 0:
-            raise AdbError((done.stderr or done.stdout or "adb failed").strip().splitlines()[-1])
-        return done.stdout
+            err = done.stderr.decode("utf-8", "replace")
+            raise AdbError((err.strip() or out.strip() or "adb failed").splitlines()[-1])
+        return out
 
     def shell(self, transport: str, script: str, timeout: float = 30) -> str:
         # The script goes in through stdin, so the phone-side shell's command line is only "sh":

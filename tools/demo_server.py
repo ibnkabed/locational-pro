@@ -1,4 +1,4 @@
-"""The window's page with a pretend iPhone, for screenshots and the demo video. No real phone is
+"""The window's page with a pretend iPhone and a pretend Android phone, for screenshots and the demo video. No real phone is
 touched and the Locational Pro service is not called.   python tools/demo_server.py [port]
 
 POST /demo/access {"mode": "trial"|"licensed"|"trial_over", "remaining": 3600} switches the access state.
@@ -20,16 +20,20 @@ from lpro import engine as engine_mod  # noqa: E402
 from lpro.server import build_app  # noqa: E402
 
 DEVICE = {"udid": "DEMO-0001", "name": "iPhone 17 Pro", "ios": "26.2", "connection": "WiFi"}
+ANDROID = {"udid": "DEMO-0002", "platform": "android", "name": "Pixel 10 Pro", "os": "Android 16", "connection": "WiFi",
+           "ip": "192.168.1.20"}
 
 
 class DemoEngine:
     def __init__(self) -> None:
         self.state = engine_mod.State(device=dict(DEVICE))
-        self.online, self.store, self.listeners = [DEVICE["udid"]], None, []
+        self.online, self.store, self.listeners = [DEVICE["udid"], ANDROID["udid"]], None, []
 
     async def refresh_device(self):
         if self.store:
             self.store.remember(DEVICE)
+            self.store.remember(ANDROID)
+            self.state.device = dict(ANDROID if self.store.selected() == ANDROID["udid"] else DEVICE)
         return self.state.as_dict()
 
     async def teleport(self, lat, lon):
