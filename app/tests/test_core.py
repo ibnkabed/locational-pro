@@ -182,3 +182,107 @@ def test_moving_needs_access():
         assert r.status_code == 200 and eng.moves == [(48.8584, 2.2945)] and r.json()["favorite"] == "Eiffel Tower"
         assert c.post("/api/teleport", json={"lat": 91, "lon": 0}, headers={"x-lpro": "S3"}).status_code == 400
         assert c.post("/api/open", json={"url": "file:///c:/x"}, headers={"x-lpro": "S3"}).status_code == 400
+
+
+# ---------- Android ----------
+from lpro import android as droid  # noqa: E402
+from lpro.devices import DeviceStore  # noqa: E402
+
+ADB_LIST = """* daemon started successfully
+List of devices attached
+R58M123ABC             device product:o1sxxx model:SM_G991B device:o1s transport_id:1
+192.168.1.20:5555      device product:o1sxxx model:SM_G991B device:o1s transport_id:2
+ZY22XXXX               unauthorized usb:1-2 transport_id:3
+emulator-5554          offline
+"""
+
+
+def test_android_parsers():
+    devs = droid.parse_devices(ADB_LIST)
+    assert [d["transport"] for d in devs] == ["R58M123ABC", "192.168.1.20:5555", "ZY22XXXX", "emulator-5554"]
+    assert devs[0]["model"] == "SM G991B" and devs[2]["state"] == "unauthorized"
+    assert droid.is_network("192.168.1.20:5555") and not droid.is_network("R58M123ABC")
+    assert droid.is_network("adb-R58M123ABC-x1y2._adb-tls-connect._tcp")
+    props = droid.parse_props("R58M123ABC\nsamsung\nSM-G991B\n16\n36\n")
+    assert props == {"serial": "R58M123ABC", "name": "Samsung SM-G991B", "release": "16", "sdk": 36}
+    assert droid.parse_props("X\ngoogle\nPixel 9\n15\n35\n")["name"] == "Google Pixel 9"
+    assert droid.parse_props("X\nPixel\nPixel 9\n15\n35\n")["name"] == "Pixel 9"
+    assert droid.parse_ip("    inet 192.168.1.20/24 brd 192.168.1.255 scope global wlan0") == "192.168.1.20"
+    assert droid.parse_ip("Device \"wlan0\" does not exist.") == ""
+
+
+def test_android_scripts_and_confirmation():
+    script = droid.set_script(48.8584, 2.2945)
+    assert "appops set com.android.shell android:mock_location allow" in script
+    assert "--location 48.8584000,2.2945000" in script and droid.HOLD_MARK in script
+    assert "remove-test-provider" in droid.reset_script() and "mock_location default" in droid.reset_script()
+    line = "      last location=Location[gps 48.858400,2.294500 hAcc=5.0 et=+44s41ms mock]"
+    assert droid.confirms(line, 48.8584, 2.2945)
+    assert not droid.confirms(line, 35.6586, 139.7454)
+    assert not droid.confirms("      last location=Location[gps 48.858400,2.294500 hAcc=5.0 et=+44s]", 48.8584, 2.2945)
+    assert not droid.confirms("", 1, 2)
+
+
+class FakeAndroid:
+    """Stands for adb: one Samsung on Wi-Fi."""
+
+    def __init__(self) -> None:
+        self.calls, self.visible = [], True
+
+    def available(self):
+        return True
+
+    def phones(self, known=None):
+        phone = {"udid": "R58M", "platform": "android", "name": "Samsung S21", "os": "Android 16", "sdk": 36,
+                 "connection": "WiFi", "transport": "192.168.1.20:5555"}
+        return ([phone] if self.visible else []), False
+
+    def set_location(self, transport, lat, lon):
+        self.calls.append(("set", transport, lat, lon))
+
+    def restore(self, transport):
+        self.calls.append(("restore", transport))
+
+
+class QuietApple:
+    healing = False
+
+    async def observe(self, why):
+        raise AssertionError("Apple's service is not watched while an Android phone is chosen")
+
+
+def test_engine_hands_an_android_phone_to_adb(tmp_path):
+    store = DeviceStore(tmp_path / "devices.json")
+    store.remember({"udid": "R58M", "platform": "android", "name": "Samsung S21", "os": "Android 16", "ip": "192.168.1.20"})
+    assert store.platform("R58M") == "android" and store.platform("nope") == "" and len(store.androids()) == 1
+    eng = engine_mod.LocationEngine(apple_watch=QuietApple())
+    eng.store, eng.android = store, FakeAndroid()
+
+    async def scenario():
+        state = await eng.refresh_device()
+        assert state["device"]["name"] == "Samsung S21" and state["why"] == "" and "R58M" in eng.online
+        state = await eng.teleport(48.8584, 2.2945)
+        assert state["mode"] == "fixed" and eng.android.calls == [("set", "192.168.1.20:5555", 48.8584, 2.2945)]
+        state = await eng.reset()
+        assert state["mode"] == "real" and state["error"] == "" and eng.android.calls[-1] == ("restore", "192.168.1.20:5555")
+        eng.android.visible = False
+        state = await eng.refresh_device()
+        assert state["device"] is None and state["why"] == "android_none" and "Android" in state["hint"]
+        with pytest.raises(RuntimeError):
+            await eng.teleport(1, 2)
+    asyncio.run(scenario())
+
+
+def test_adding_an_old_android_is_refused(tmp_path):
+    store = DeviceStore(tmp_path / "devices.json")
+
+    class Old(FakeAndroid):
+        def ensure_tools(self):
+            pass
+
+        def phones(self, known=None):
+            return [{"udid": "OLD", "platform": "android", "name": "Old", "os": "Android 11", "sdk": 30,
+                     "connection": "USB", "transport": "OLD"}], False
+    with pytest.raises(RuntimeError, match="Android 12"):
+        asyncio.run(droid.add_by_cable(Old(), store, wait_s=5))
+    assert store.load()["devices"] == []

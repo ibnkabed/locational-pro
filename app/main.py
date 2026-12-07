@@ -74,7 +74,8 @@ def selftest() -> int:
         from pymobiledevice3.services.mobile_image_mounter import auto_mount  # noqa: F401
         from pymobiledevice3.usbmux import list_devices  # noqa: F401
 
-        from lpro import config, engine, flyout, license, server, tray  # noqa: F401
+        from lpro import android, config, engine, flyout, license, server, tray  # noqa: F401
+        assert android.confirms("last location=Location[gps 1.500000,2.500000 hAcc=5.0 et=+1s mock]", 1.5, 2.5)
         license.verify_token  # noqa: B018
         assert (paths.STATIC / "index.html").exists() and (paths.ASSETS / "tray-pin.png").exists()
         tray.pin_image("real")

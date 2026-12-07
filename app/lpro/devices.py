@@ -43,25 +43,40 @@ class DeviceStore:
         if not info or not info.get("udid"):
             return
         data = self.load()
+        android = info.get("platform") == "android"
         for d in data["devices"]:
             if d["udid"] == info["udid"]:
                 if info.get("name") and info["name"] != "iPhone":
                     d["name"] = info["name"]
-                if info.get("ios"):
-                    d["ios"] = info["ios"]
+                for key in ("ios", "os", "ip"):          # kept when the new read lacks them
+                    if info.get(key):
+                        d[key] = info[key]
                 d["seen"] = time.time()
                 break
         else:
-            data["devices"].append({"udid": info["udid"], "name": info.get("name") or "iPhone",
-                                    "ios": info.get("ios") or "", "seen": time.time()})
+            entry = {"udid": info["udid"], "name": info.get("name") or ("Android phone" if android else "iPhone"),
+                     "ios": info.get("ios") or "", "seen": time.time()}
+            if android:
+                entry.update(platform="android", os=info.get("os") or "Android", ip=info.get("ip") or "")
+            data["devices"].append(entry)
         if not data.get("selected"):
             data["selected"] = info["udid"]
         self._save(data)
 
+    def androids(self) -> list[dict]:
+        return [d for d in self.load()["devices"] if d.get("platform") == "android"]
+
+    def platform(self, udid: str) -> str:
+        """"android" or "ios" for a saved phone; "" when it is not saved."""
+        for d in self.load()["devices"]:
+            if d["udid"] == udid:
+                return d.get("platform") or "ios"
+        return ""
+
     def select(self, udid: str) -> dict:
         data = self.load()
         if not any(d["udid"] == udid for d in data["devices"]):
-            raise ValueError("This iPhone is not saved")
+            raise ValueError("This phone is not saved")
         data["selected"] = udid
         self._save(data)
         return data

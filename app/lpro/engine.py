@@ -1,4 +1,7 @@
-"""Location engine for iOS 17.4+ through Apple's own developer services.
+"""Location engine. This file holds the iPhone side (iOS 17.4+, Apple's own developer services) and
+hands an Android phone to `lpro.android` (Android 12+, adb): the phone chosen in the list decides.
+
+The iPhone side:
 
 1. Set: a userspace tunnel to the phone (CoreDeviceProxy), then the instruments hub
    (`com.apple.instruments.dtservicehub`), channel `LocationSimulation`,
@@ -20,6 +23,8 @@ import contextlib
 import logging
 import time
 from dataclasses import dataclass, field
+
+from . import android as droid
 
 log = logging.getLogger("lpro.engine")
 
@@ -45,7 +50,7 @@ class State:
             "mode": "fixed" if self.simulated else "real",
             "error": self.error,
             "why": self.why,
-            "hint": WHY.get(self.why, ""),
+            "hint": WHY.get(self.why) or droid.WHY.get(self.why, ""),
             "changed_at": self.changed_at,
         }
 
@@ -114,10 +119,49 @@ class LocationEngine:
             apple_watch = AppleServiceWatch()
         self.apple = apple_watch        # heals Apple's service when it loses the phone
         self.store = None               # DeviceStore: saved phones, the chosen one first
-        self.online: list[str] = []     # UDIDs Apple's service lists now
+        self.online: list[str] = []     # ids of the phones seen now (Apple's service, and adb)
+        self.android = droid.Android()
+        self._android_waiting = False   # an Android phone on the cable waits for "Allow"
 
     # ---------- device discovery ----------
+    def _chosen_android(self) -> bool:
+        return bool(self.store) and self.store.platform(self.store.selected()) == "android"
+
+    async def _android_phones(self) -> list[dict]:
+        """Android phones online now; adb is asked only once an Android phone has been saved."""
+        saved = self.store.androids() if self.store else []
+        if not saved or not self.android.available():
+            return []
+        try:
+            phones, self._android_waiting = await asyncio.to_thread(self.android.phones, saved)
+        except Exception as error:  # noqa: BLE001
+            log.info("adb listing failed: %s", error)
+            phones, self._android_waiting = [], False
+        return phones
+
     async def find_device(self) -> dict | None:
+        phones = await self._android_phones()
+        seen = {p["udid"] for p in phones}
+        if self._chosen_android():
+            try:
+                from pymobiledevice3.usbmux import list_devices
+                seen |= {d.serial for d in await list_devices()}      # only for the marks in the list
+            except Exception:  # noqa: BLE001
+                pass
+            self.online = sorted(seen)
+            chosen = self.store.selected()
+            phone = next((p for p in phones if p["udid"] == chosen), None)
+            if phone is None:
+                self.state.why = "unauthorized" if self._android_waiting else "android_none"
+                return None
+            self.state.why = ""
+            self.store.remember(phone)
+            return phone
+        info = await self._find_iphone()
+        self.online = sorted(set(self.online) | seen)
+        return info
+
+    async def _find_iphone(self) -> dict | None:
         from pymobiledevice3.lockdown import create_using_usbmux
         from pymobiledevice3.usbmux import list_devices
 
@@ -160,7 +204,8 @@ class LocationEngine:
     async def refresh_device(self) -> dict:
         if not self.state.connected:
             self.state.device = await self.find_device()
-            await self.apple.observe(self.state.why)
+            if not self._chosen_android():
+                await self.apple.observe(self.state.why)
             self._notify()
         return self.state.as_dict()
 
@@ -244,8 +289,50 @@ class LocationEngine:
         await asyncio.wait_for(self._proc.signal(pid, HOLD_SIGNAL), 15)
         log.info("hold: signal %d to locationd pid %d", HOLD_SIGNAL, pid)
 
+    # ---------- Android: every step is one adb call, no session is kept open ----------
+    async def _android_teleport(self, lat: float, lon: float) -> dict:
+        async with self._lock:
+            try:
+                phone = await self.find_device()
+                if phone is None:
+                    raise RuntimeError("No Android phone found. " + droid.WHY.get(self.state.why, droid.WHY["android_none"]))
+                if phone.get("sdk") and phone["sdk"] < droid.MIN_SDK:
+                    raise RuntimeError(f"{phone['os']} is not supported. Locational Pro needs Android 12 or later.")
+                await asyncio.to_thread(self.android.set_location, phone["transport"], lat, lon)
+            except Exception as error:  # noqa: BLE001
+                log.warning("android teleport failed: %s: %s", error.__class__.__name__, error)
+                self.state.error = str(error) or error.__class__.__name__
+                self._notify()
+                raise RuntimeError(self.state.error) from error
+            self.state.device = phone
+            self.state.simulated = (lat, lon)
+            self.state.error = ""
+            self.state.changed_at = time.time()
+            self._notify()
+        return self.state.as_dict()
+
+    async def _android_reset(self, udid: str) -> dict:
+        async with self._lock:
+            problem = ""
+            if self.state.simulated is not None:
+                try:
+                    phone = next((p for p in await self._android_phones() if p["udid"] == udid), None)
+                    if phone is None:
+                        raise RuntimeError("the Android phone is not visible; it returns to its real location "
+                                           "when it restarts")
+                    await asyncio.to_thread(self.android.restore, phone["transport"])
+                except Exception as error:  # noqa: BLE001
+                    problem = str(error) or error.__class__.__name__
+            self.state.simulated = None
+            self.state.error = ("Part of the restore failed: " + problem) if problem else ""
+            self.state.changed_at = time.time()
+            self._notify()
+        return self.state.as_dict()
+
     # ---------- public actions ----------
     async def teleport(self, lat: float, lon: float) -> dict:
+        if self._chosen_android():
+            return await self._android_teleport(lat, lon)
         async with self._lock:
             for attempt in (1, 2):
                 try:
@@ -271,6 +358,9 @@ class LocationEngine:
 
     async def reset(self) -> dict:
         """Stop the simulation, restart locationd, close everything."""
+        moved = self.state.device or {}
+        if moved.get("platform") == "android" or (not moved and self._chosen_android()):
+            return await self._android_reset(moved.get("udid") or self.store.selected())
         async with self._lock:
             problems = []
             try:

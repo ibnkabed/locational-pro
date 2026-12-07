@@ -22,6 +22,10 @@ const fmt = (lat, lon) => lat.toFixed(5) + ", " + lon.toFixed(5);
 const say = (text, kind) => { const m = $("msg"); m.textContent = text || ""; m.className = "msg " + (kind || ""); };
 const icon = (id, cls) => '<svg class="ico ' + (cls || "small") + '"><use href="#' + id + '"/></svg>';
 const isCoordName = (name) => /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(name);
+// A phone's label: its name and system ("iOS 26.1", "Android 16").
+const osOf = (d) => d.os || (d.ios ? "iOS " + d.ios : "");
+const nameOf = (d) => d.name || (d.platform === "android" ? "Android phone" : "iPhone");
+const label = (d) => nameOf(d) + (osOf(d) ? " · " + osOf(d) : "");
 const openLink = (url) => api("/api/open", { url }).catch((e) => say(e.message, "err"));
 
 // A small in-page question box (native dialogs would take the focus and hide the flyout).
@@ -75,7 +79,7 @@ function renderAccess(a) {
   $("keybtn").classList.toggle("on", !!access.entitled && access.kind === "license");
   $("keybtn").title = access.entitled && access.kind === "license" ? "License active " + (access.key_hint || "") : "License";
   // The panel covers the map whenever there is no access, except while the trial only waits for
-  // the first iPhone: then the window stays usable so the phone can be paired.
+  // the first phone: then the window stays usable so the phone can be paired.
   const waiting = access.status === "trial_ready" || access.status === "checking";
   const locked = !access.entitled && !waiting;
   $("lock").hidden = !(locked || lockOpen);
@@ -113,21 +117,21 @@ function render(s) {
   const btn = $("devbtn");
   btn.className = "sq" + (seen ? " on" : "");
   btn.innerHTML = icon(seen ? "i-phone" : "i-phone-search", "");
-  btn.title = s.adding ? "Stop waiting for the new iPhone" : seen ? "iPhone linked" : "Find the iPhone";
+  btn.title = s.adding ? "Stop waiting for the new phone" : seen ? "Phone linked" : "Find the phone";
   $("dot").className = "dot" + (seen ? " on" : "");
-  $("devname").textContent = dev ? (dev.name || "iPhone") + (dev.ios ? " · iOS " + dev.ios : "") : "No iPhone visible";
+  $("devname").textContent = dev ? label(dev) : "No phone visible";
   $("devconn").textContent = dev ? (dev.connection === "USB" ? "Cable" : "Wi-Fi") : "";
   $("devrow").title = s.hint || "";
   $("add").classList.toggle("busy", !!s.adding);
   if (searching) {
-    if (seen) { searching = false; say("Found: " + (dev.name || "iPhone"), "ok"); }
-    else say(s.healing ? "Restarting Apple's device service…" : "Looking for the iPhone…", "ok");
+    if (seen) { searching = false; say("Found: " + nameOf(dev), "ok"); }
+    else say(s.healing ? "Restarting Apple's device service…" : "Looking for the phone…", "ok");
   }
   $("reset").title = s.simulated ? "Restore real location (the location is changed now)" : "Restore real location";
   renderDevices(s.devices || []);
   if (s.access) renderAccess(s.access);
   if (s.simulated) {
-    if (!fakeMarker) fakeMarker = L.marker(s.simulated, { icon: fakeIcon, zIndexOffset: 1000 }).bindTooltip("The iPhone is here now").addTo(map);
+    if (!fakeMarker) fakeMarker = L.marker(s.simulated, { icon: fakeIcon, zIndexOffset: 1000 }).bindTooltip("The phone is here now").addTo(map);
     else fakeMarker.setLatLng(s.simulated);
     if (firstFix) { map.setView(s.simulated, 15); firstFix = false; }
   } else if (fakeMarker) { map.removeLayer(fakeMarker); fakeMarker = null; }
@@ -146,29 +150,29 @@ async function act(label, fn) {
 // ---------- phones ----------
 function renderDevices(list) {
   const ul = $("devlist"); ul.innerHTML = "";
-  if (!list.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = "No saved iPhones yet. Add one by cable."; ul.appendChild(li); return; }
+  if (!list.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = "No saved phones yet. Add an iPhone or an Android phone by cable."; ul.appendChild(li); return; }
   list.forEach((d) => {
     const li = document.createElement("li"); if (d.selected) li.className = "sel";
     const dot = document.createElement("span"); dot.className = "dot" + (d.online ? " on" : "");
-    const name = document.createElement("span"); name.className = "grow"; name.textContent = (d.name || "iPhone") + (d.ios ? " · iOS " + d.ios : "");
+    const name = document.createElement("span"); name.className = "grow"; name.textContent = label(d);
     const st = document.createElement("span"); st.className = "muted small-text"; st.textContent = d.online ? "visible" : "not visible";
     const del = document.createElement("button"); del.className = "icon-btn"; del.title = "Remove from the list"; del.innerHTML = icon("i-x");
     del.addEventListener("click", async (e) => {
       e.stopPropagation();
-      if (!(await ask("Remove “" + (d.name || "iPhone") + "” from the list?"))) return;
+      if (!(await ask("Remove “" + nameOf(d) + "” from the list?"))) return;
       render(await api("/api/devices/" + encodeURIComponent(d.udid), null, "DELETE"));
     });
     li.append(dot, name, st, del);
     li.addEventListener("click", async () => {
       $("devlist").hidden = true;
       if (d.selected) return;
-      await act("Switching to " + (d.name || "iPhone"), () => api("/api/devices/select", { udid: d.udid }));
-      say("Chosen iPhone: " + (d.name || "iPhone"), "ok");
+      await act("Switching to " + nameOf(d), () => api("/api/devices/select", { udid: d.udid }));
+      say("Chosen phone: " + nameOf(d), "ok");
     });
     ul.appendChild(li);
   });
 }
-$("devrow").addEventListener("click", () => { $("devlist").hidden = !$("devlist").hidden; });
+$("devrow").addEventListener("click", () => { $("devlist").hidden = !$("devlist").hidden; $("addmenu").hidden = true; });
 
 async function cancelAdd() {
   try { render(await api("/api/devices/add/cancel", {})); } catch (e) { /* the add call reports */ }
@@ -180,36 +184,48 @@ $("devbtn").addEventListener("click", async () => {
   // Not found yet is not a fault: the search goes on by itself, so the message stays short;
   // the long reason is in the phone row's tooltip.
   searching = true;
-  say("Looking for the iPhone…", "ok");
+  say("Looking for the phone…", "ok");
   try { render(await api("/api/find", {})); } catch (e) { if (e.state) render(e.state); }
 });
 
-$("add").addEventListener("click", async () => {
+// The phone+ button asks which kind of phone; the choice then waits for it on the cable.
+$("add").addEventListener("click", () => {
   if (state.adding) { cancelAdd(); return; }      // a second press stops waiting
-  state.adding = true; $("add").classList.add("busy"); $("add").title = "Stop waiting for the iPhone";
-  say("Connect the new iPhone by cable, unlock it, and tap Trust if it asks. Press the same button or Esc to stop.");
+  $("addmenu").hidden = !$("addmenu").hidden; $("devlist").hidden = true;
+});
+async function addPhone(platform) {
+  const android = platform === "android";
+  $("addmenu").hidden = true;
+  state.adding = true; $("add").classList.add("busy"); $("add").title = "Stop waiting for the phone";
+  say(android
+    ? "On the Android phone turn on USB debugging (Settings > Developer options), connect it by cable, and tap Allow when it asks. Press the same button or Esc to stop."
+    : "Connect the new iPhone by cable, unlock it, and tap Trust if it asks. Press the same button or Esc to stop.");
   try {
-    const s = await api("/api/devices/add", {});
+    const s = await api("/api/devices/add", { platform });
     render(s);
-    if (s.cancelled) say("Stopped waiting for the new iPhone.", "ok");
+    if (s.cancelled) say("Stopped waiting for the new phone.", "ok");
+    else if (android) say(s.wifi ? "“" + s.added + "” added and saved. Unplug the cable when you like: it is reached over Wi-Fi until the phone restarts."
+                                 : "“" + s.added + "” added and saved. It is reached by cable (connect it to Wi-Fi and add it again to go wireless).", "ok");
     else if (s.developer_mode === false) say("“" + s.added + "” added. Now turn on Developer Mode on it: Settings > Privacy & Security > Developer Mode, then let it restart.", "ok");
     else say("“" + s.added + "” added and saved. Unplug the cable when you like: it is reached over Wi-Fi.", "ok");
   } catch (e) { if (e.state) render(e.state); say(e.message, "err"); }
-  finally { $("add").title = "Add a new iPhone by cable"; }
-});
+  finally { $("add").title = "Add a new phone by cable"; }
+}
+$("addios").addEventListener("click", () => addPhone("ios"));
+$("addandroid").addEventListener("click", () => addPhone("android"));
 
 $("reset").addEventListener("click", async () => {
   const b = $("reset"); b.disabled = true;
   try {
     const s = await act("Restoring the real location", () => api("/api/reset", {}));
-    say(s.error ? s.error : "The iPhone is back at its real location.", s.error ? "err" : "ok");
+    say(s.error ? s.error : "The phone is back at its real location.", s.error ? "err" : "ok");
   } catch (e) { /* shown */ } finally { b.disabled = false; }
 });
 
 // ---------- moving the phone ----------
 async function moveTo(lat, lon, name) {
-  const s = await act("Moving the iPhone", () => api("/api/teleport", { lat, lon, name: name || "" }));
-  say("The iPhone moved to “" + (s.favorite || fmt(lat, lon)) + "”.", "ok");
+  const s = await act("Moving the phone", () => api("/api/teleport", { lat, lon, name: name || "" }));
+  say("The phone moved to “" + (s.favorite || fmt(lat, lon)) + "”.", "ok");
   await loadFavs();
   if (s.favorite && isCoordName(s.favorite)) nameFromMap(s.favorite, lat, lon);
 }
@@ -240,13 +256,13 @@ $("search").addEventListener("submit", async (e) => {
     try {
       const p = await api("/api/maplink", { url: q });
       pick(p.lat, p.lon, 16, p.name || "");
-      say("This is the link's place on the map. Press “Go here” to move the iPhone to it.");
+      say("This is the link's place on the map. Press “Go here” to move the phone to it.");
       $("q").value = "";
     } catch (err) { say(err.message, "err"); }
     return;
   }
   const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
-  if (m) { list.hidden = true; pick(parseFloat(m[1]), parseFloat(m[2]), 16); say("Press “Go here” to move the iPhone to these coordinates."); return; }
+  if (m) { list.hidden = true; pick(parseFloat(m[1]), parseFloat(m[2]), 16); say("Press “Go here” to move the phone to these coordinates."); return; }
   if (!q) { list.hidden = true; return; }
   say("Searching…");
   try {
@@ -262,7 +278,7 @@ $("search").addEventListener("submit", async (e) => {
         const lat = parseFloat(it.lat), lon = parseFloat(it.lon);
         const short = (it.name || it.display_name.split(",")[0] || "").trim();
         pick(lat, lon, 16, short);
-        say("Press “Go here” to move the iPhone to “" + short + "”.");
+        say("Press “Go here” to move the phone to “" + short + "”.");
       });
       list.appendChild(li);
     });
@@ -330,8 +346,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("ask").hidden) return;
   if (state.adding) cancelAdd();
-  const open = !$("favpanel").hidden || !$("results").hidden || !$("devlist").hidden || lockOpen;
-  $("favpanel").hidden = true; $("results").hidden = true; $("devlist").hidden = true;
+  const open = !$("favpanel").hidden || !$("results").hidden || !$("devlist").hidden || !$("addmenu").hidden || lockOpen;
+  $("favpanel").hidden = true; $("results").hidden = true; $("devlist").hidden = true; $("addmenu").hidden = true;
   if (lockOpen) { lockOpen = false; renderAccess(access); }
   if (!open) api("/api/window/hide", {}).catch(() => {});      // Esc with nothing open hides the flyout
 });

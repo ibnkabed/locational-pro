@@ -2,7 +2,7 @@
 
 The app works only while it holds a fresh access token from the Locational Pro service. A token is
 short-lived, bound to this PC, and signed (Ed25519); it is renewed in the background while the
-subscription (or the trial hour) is running. The trial hour starts when the first paired iPhone is
+subscription (or the trial hour) is running. The trial hour starts when the first paired phone is
 seen, and is counted by the service, not by this PC's clock. A license key works on one PC only:
 the first PC it is activated on.
 """
@@ -31,7 +31,7 @@ MESSAGES = {
     "checking": "Checking access…",
     "licensed": "License active.",
     "trial": "Free trial running.",
-    "trial_ready": "Your one-hour free trial starts when your iPhone is paired.",
+    "trial_ready": "Your one-hour free trial starts when your phone is paired.",
     "trial_over": "The free trial has ended. Subscribe to keep using Locational Pro.",
     "key_invalid": "This license key is not valid.",
     "key_other_machine": "This license key is already used on another PC. A key works on one PC only.",

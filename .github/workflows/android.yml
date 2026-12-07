@@ -1,16 +1,18 @@
-# Probe on Android emulators: setting and restoring the device location with adb alone.
-name: Android probe
+# The Android side, checked on real Android systems: the app's own engine adds an emulator, moves its
+# location, holds it and restores it, on every supported Android version.
+name: Android
 
 on:
   workflow_dispatch:
   push:
-    branches: [android-experiment]
+    branches: [main, android-experiment]
+    paths: ["app/lpro/**", "tools/android_check.py", ".github/workflows/android.yml"]
 
 permissions:
   contents: read
 
 jobs:
-  probe:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -20,23 +22,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Probe
+      - name: Move, hold and restore the location on Android ${{ matrix.api }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: sh tools/android_probe.sh > probe-${{ matrix.api }}.txt 2>&1; tail -5 probe-${{ matrix.api }}.txt
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: probe-${{ matrix.api }}
-          path: probe-${{ matrix.api }}.txt
+          script: python tools/android_check.py

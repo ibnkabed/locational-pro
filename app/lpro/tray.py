@@ -29,8 +29,8 @@ LINKED_MS = 2500
 COLORS = {"real": (255, 255, 255, 255), "fake": (10, 132, 255, 255), "nophone": (255, 59, 48, 255),
           "linked": (52, 199, 89, 255)}
 COLORS["start"] = COLORS["real"]
-TIPS = {"real": f"{APP_NAME} — iPhone linked, real location", "fake": f"{APP_NAME} — location changed",
-        "nophone": f"{APP_NAME} — no iPhone linked", "linked": f"{APP_NAME} — iPhone linked",
+TIPS = {"real": f"{APP_NAME} — phone linked, real location", "fake": f"{APP_NAME} — location changed",
+        "nophone": f"{APP_NAME} — no phone linked", "linked": f"{APP_NAME} — phone linked",
         "start": APP_NAME}
 PIN_MASK = ASSETS / "tray-pin.png"
 
@@ -50,7 +50,7 @@ def confirm_close() -> bool:
     """Yes/No box, question icon, foreground and topmost. True on Yes."""
     try:
         return ctypes.windll.user32.MessageBoxW(
-            None, f"Quit {APP_NAME}?\nThe iPhone returns to its real location.", APP_NAME, 0x50024) == 6
+            None, f"Quit {APP_NAME}?\nThe phone returns to its real location.", APP_NAME, 0x50024) == 6
     except Exception:  # noqa: BLE001
         return False
 

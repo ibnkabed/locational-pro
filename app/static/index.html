@@ -25,8 +25,8 @@
 <header class="top">
   <div class="brand"><svg class="ico"><use href="#i-pin"/></svg><span>Locational <b class="pro">Pro</b></span></div>
   <button id="keybtn" class="sq" title="License"><svg class="ico"><use href="#i-key"/></svg></button>
-  <button id="devbtn" class="sq" title="Find the iPhone"><svg class="ico"><use href="#i-phone-search"/></svg></button>
-  <button id="add" class="sq" title="Add a new iPhone by cable"><svg class="ico"><use href="#i-phone-plus"/></svg></button>
+  <button id="devbtn" class="sq" title="Find the phone"><svg class="ico"><use href="#i-phone-search"/></svg></button>
+  <button id="add" class="sq" title="Add a new phone by cable"><svg class="ico"><use href="#i-phone-plus"/></svg></button>
   <button id="reset" class="sq home" title="Restore real location"><svg class="ico"><use href="#i-pin"/></svg></button>
 </header>
 
@@ -37,11 +37,15 @@
 
 <button id="devrow" class="devrow" type="button">
   <span id="dot" class="dot"></span>
-  <span id="devname" class="grow">Looking for the iPhone…</span>
+  <span id="devname" class="grow">Looking for the phone…</span>
   <span id="devconn" class="muted"></span>
   <svg class="ico small muted"><use href="#i-down"/></svg>
 </button>
 <ul id="devlist" class="devlist" hidden></ul>
+<ul id="addmenu" class="devlist" hidden>
+  <li id="addios"><svg class="ico small"><use href="#i-phone-plus"/></svg><span class="grow">Add an iPhone</span><span class="muted small-text">iOS 17.4 or later</span></li>
+  <li id="addandroid"><svg class="ico small"><use href="#i-phone-plus"/></svg><span class="grow">Add an Android phone</span><span class="muted small-text">Android 12 or later</span></li>
+</ul>
 
 <section class="pinned">
   <svg class="ico tack"><use href="#i-tack"/></svg>

@@ -13,6 +13,7 @@ import secrets
 import time
 from contextlib import asynccontextmanager
 
+from . import android as droid
 from . import maplinks
 from .devices import DeviceStore, add_by_cable
 from .paths import APP_NAME, DATA, STATIC
@@ -73,6 +74,8 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
                 await asyncio.wait_for(engine.reset(), 20)
         except Exception as error:  # noqa: BLE001
             log.warning("restore on shutdown failed: %s", error)
+        if getattr(engine, "android", None) is not None:
+            await asyncio.to_thread(engine.android.stop)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.secret = secret
@@ -212,11 +215,13 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
         return view()
 
     @app.post("/api/devices/add")
-    async def add_device():
+    async def add_device(body: dict = Body(default={})):
         if adding["busy"]:
-            raise HTTPException(409, "An iPhone is already being added")
+            raise HTTPException(409, "A phone is already being added")
+        android = str(body.get("platform", "")) == "android"
         adding["busy"] = True
-        task = adding["task"] = asyncio.get_running_loop().create_task(add_by_cable(store))
+        waiter = droid.add_by_cable(engine.android, store) if android else add_by_cable(store)
+        task = adding["task"] = asyncio.get_running_loop().create_task(waiter)
         info, error = None, None
         try:
             info = await asyncio.shield(task)
@@ -234,7 +239,8 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
             return {**view(), "cancelled": True}
         last_probe["t"] = time.time()
         await engine.refresh_device()
-        return {**view(), "added": info.get("name") or "iPhone", "developer_mode": info.get("developer_mode", True)}
+        return {**view(), "added": info.get("name") or "phone", "developer_mode": info.get("developer_mode", True),
+                "platform": "android" if android else "ios", "wifi": bool(info.get("ip"))}
 
     @app.post("/api/devices/add/cancel")
     async def cancel_add():
