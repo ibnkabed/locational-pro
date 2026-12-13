@@ -30,6 +30,15 @@
 </p>
 
 <p align="center">
+  <b>Included: the Locational app for iPhone and Android</b><br>
+  Change the location from the phone itself, away from the PC. Locational Pro installs it on your phone with your subscription.
+</p>
+
+<p align="center">
+  <b><a href="https://locational-pro.pages.dev">Downloadal</a></b>: a free tool for installing iOS apps from Windows (source in <code>core/</code> and <code>downloadal/</code>)
+</p>
+
+<p align="center">
   <a href="https://locational-pro.pages.dev"><img src=".github/readme/site.svg" width="300" alt="Try it free for one hour"></a><br>
   <sub>Then $5 a month. Cancel any time.</sub>
 </p>

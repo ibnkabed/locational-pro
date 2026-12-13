@@ -1,0 +1,30 @@
+[package]
+name = "dlcore"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Signs and installs iOS apps with a free Apple Account; the engine of Downloadal and Locational Pro."
+publish = false
+
+[[bin]]
+name = "dlcore"
+path = "src/main.rs"
+
+[dependencies]
+# isideload (MIT, https://github.com/nab138/isideload): Apple Account sign-in, signing and install.
+# Pinned to a reviewed commit; raise it when Apple changes its sign-in and isideload follows.
+isideload = { git = "https://github.com/nab138/isideload", rev = "9816691cd2487bcaa972b05adeacc7e80b5bf247" }
+idevice = { version = "0.1.68", default-features = false, features = ["usbmuxd", "ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync"] }
+keyring = { version = "3.6.3", features = ["windows-native", "apple-native"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+plist = "1.10"
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

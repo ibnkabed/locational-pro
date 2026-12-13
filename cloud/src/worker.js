@@ -142,16 +142,127 @@ async function check(request, env) {
   return trialAccess(env, machine, typeof body.phone === "string" ? body.phone : "", body.start_trial === true, now);
 }
 
+// ---------- the Locational phone app ----------
+// Subscribers only: the request carries the same PC id and license key as /api/check; with an active license the
+// app's file is streamed from the site's hidden /_apps/ folder (never served to the public).
+const PHONE_APPS = { ios: { file: "Locational.ipa", type: "application/octet-stream" },
+  android: { file: "Locational.apk", type: "application/vnd.android.package-archive" } };
+
+async function phoneApp(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, reason: "bad_request" }, 400); }
+  const machine = body.machine, now = Math.floor(Date.now() / 1000);
+  const app = PHONE_APPS[body.platform];
+  if (!isHash(machine) || !app) return json({ ok: false, reason: "bad_request" }, 400);
+  const exempt = list(env.ALLOW_MACHINES).has(machine);
+  if (BLOCKED.has(request.cf?.country) && !exempt) return refuse(env, "region", 403);
+  if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required", 403);
+  const key = typeof body.key === "string" ? body.key.trim() : "";
+  if (!key || key.length > 100) return refuse(env, "license_needed", 402);
+  const access = await (await licenseAccess(env, machine, key, now, exempt)).json();
+  if (!access.ok) return refuse(env, access.reason || "key_invalid", 402);
+  // The files are cut into parts (the site serves files up to 25 MiB); the manifest lists them.
+  const listed = await env.ASSETS.fetch(new Request(new URL("/_apps/manifest.json", request.url)));
+  const entry = listed.ok ? (await listed.json())[app.file] : null;
+  if (!entry || !Array.isArray(entry.parts) || !entry.parts.length) return refuse(env, "not_ready", 404);
+  const { readable, writable } = new TransformStream();
+  (async () => {
+    try {
+      for (const part of entry.parts) {
+        const reply = await env.ASSETS.fetch(new Request(new URL("/_apps/" + part, request.url)));
+        if (!reply.ok) throw new Error("missing part " + part);
+        await reply.body.pipeTo(writable, { preventClose: true });
+      }
+      await writable.close();
+    } catch (error) {
+      await writable.abort(error);
+    }
+  })().catch(() => {});
+  return new Response(readable, { headers: { "content-type": app.type, "cache-control": "no-store",
+    "content-length": String(entry.size), "content-disposition": `attachment; filename="${app.file}"`,
+    "x-checksum-sha256": entry.sha256 || "" } });
+}
+
+// ---------- the phone app's pass ----------
+// The Locational phone app works only while it holds a pass: a token signed like the PC's, of kind "phone", valid
+// PHONE_PASS_S. Locational Pro gets the first one with the license key when it installs the app; the app then renews
+// it here by itself (with the pass alone) about once a day. The license key travels inside the pass encrypted with a
+// key only this service has, so the app never reads it and nothing more is stored. When the subscription ends the
+// renewal is refused and the app stops changing the location within PHONE_PASS_S.
+export const PHONE_PASS_S = 3 * 86400;
+const DEFINITE = new Set(["key_invalid", "key_other_machine", "sub_inactive", "region", "license_needed"]);
+
+async function passSecret(env) {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("lpro-phone-pass:" + env.SIGNING_KEY));
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - text.length % 4) % 4)), (c) => c.charCodeAt(0));
+
+async function sealKey(env, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await passSecret(env), new TextEncoder().encode(key));
+  return b64u(new Uint8Array([...iv, ...new Uint8Array(sealed)]));
+}
+async function openKey(env, sealed) {
+  const bytes = unb64u(sealed);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, await passSecret(env), bytes.slice(12));
+  return new TextDecoder().decode(plain);
+}
+
+// The payload of a pass this service signed (expired or not), or null.
+export async function readPass(env, token) {
+  try {
+    const [body, signature] = String(token).split(".");
+    const jwk = await crypto.subtle.exportKey("jwk", await crypto.subtle.importKey("pkcs8",
+      Uint8Array.from(atob(env.SIGNING_KEY), (c) => c.charCodeAt(0)), { name: "Ed25519" }, true, ["sign"]));
+    const pub = await crypto.subtle.importKey("jwk", { kty: "OKP", crv: "Ed25519", x: jwk.x }, { name: "Ed25519" }, false, ["verify"]);
+    if (!await crypto.subtle.verify("Ed25519", pub, unb64u(signature), new TextEncoder().encode(body))) return null;
+    const payload = JSON.parse(new TextDecoder().decode(unb64u(body)));
+    return payload.k === "phone" ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+async function phonePass(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, reason: "bad_request" }, 400); }
+  const now = Math.floor(Date.now() / 1000);
+  let machine, key, platform;
+  if (typeof body.pass === "string") {                // the app renews its own pass
+    const old = await readPass(env, body.pass);
+    if (!old) return refuse(env, "key_invalid", 401);
+    machine = old.m; platform = old.p;
+    try { key = await openKey(env, old.ek); } catch { return refuse(env, "key_invalid", 401); }
+  } else {                                            // Locational Pro, with the license key
+    machine = body.machine; platform = body.platform;
+    if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required", 403);
+    key = typeof body.key === "string" ? body.key.trim() : "";
+  }
+  if (!isHash(machine) || !PHONE_APPS[platform]) return json({ ok: false, reason: "bad_request" }, 400);
+  const exempt = list(env.ALLOW_MACHINES).has(machine);
+  if (BLOCKED.has(request.cf?.country) && !exempt) return refuse(env, "region", 403);
+  if (!key || key.length > 100) return refuse(env, "license_needed", 402);
+  const access = await (await licenseAccess(env, machine, key, now, exempt)).json();
+  if (!access.ok) {
+    const reason = access.reason || "key_invalid";
+    return refuse(env, reason, DEFINITE.has(reason) ? 402 : 503);
+  }
+  const exp = now + PHONE_PASS_S;
+  const pass = await sign(env, { k: "phone", m: machine, p: platform, ek: await sealKey(env, key), iat: now, exp });
+  return json({ ok: true, pass, now, exp });
+}
+
 // ---------- the site ----------
-async function download(request, env) {
-  const manifestReply = await env.ASSETS.fetch(new Request(new URL("/_dl/manifest.json", request.url)));
+async function download(request, env, folder = "/_dl/") {
+  const manifestReply = await env.ASSETS.fetch(new Request(new URL(folder + "manifest.json", request.url)));
   if (!manifestReply.ok) return text("The download is not available yet.", 404);
   const manifest = await manifestReply.json();
   const { readable, writable } = new TransformStream();
   const pump = (async () => {
     try {
       for (const part of manifest.parts) {
-        const reply = await env.ASSETS.fetch(new Request(new URL("/_dl/" + part, request.url)));
+        const reply = await env.ASSETS.fetch(new Request(new URL(folder + part, request.url)));
         if (!reply.ok) throw new Error("missing part " + part);
         await reply.body.pipeTo(writable, { preventClose: true });
       }
@@ -194,6 +305,8 @@ export default {
     const launched = env.LAUNCHED === "1";
 
     if (path === "/api/check" && request.method === "POST") return check(request, env);
+    if (path === "/api/phone-app" && request.method === "POST") return phoneApp(request, env);
+    if (path === "/api/phone-pass" && request.method === "POST") return phonePass(request, env);
     if (path.startsWith("/api/")) return json({ ok: false, reason: "not_found" }, 404);
     if (path === "/robots.txt") return text(launched ? "User-agent: *\nAllow: /\n" : "User-agent: *\nDisallow: /\n");
     if (request.method !== "GET" && request.method !== "HEAD") return text("Method not allowed", 405);
@@ -216,6 +329,7 @@ export default {
     }
     if (path.startsWith("/_")) return text("Not found", 404);      // installer parts and the worker file itself
     if (path === "/download/LocationalPro-Setup.exe") return download(request, env);
+    if (path === "/download/Downloadal.exe") return download(request, env, "/_downloadal/");
     if (path === "/site-config.json") return json({ buy_url: env.BUY_URL || "", launched, price: "$5 / month" });
 
     if (path.startsWith("/video/")) return video(request, env, launched);

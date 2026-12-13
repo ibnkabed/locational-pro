@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}" dir="{{DIR}}">
+<head>
+<meta charset="utf-8">
+<meta name="dl" content="{{SECRET}}">
+<title>Downloadal</title>
+<style>
+:root { color-scheme:light dark; --bg:#f9f9f9; --card:#fff; --text:#1a1a1a; --muted:#606060; --line:#e0e0e0; --hover:#ececec;
+  --accent:#0a84ff; --ok:#2ea043; --ok-bg:#dff3e3; --red:#d93025; --red-bg:#fde3e1; --warn:#b06d00; --warn-bg:#fff1d6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#202020; --card:#2b2b2b; --text:#fff; --muted:#aaa; --line:#3a3a3a;
+  --hover:#333; --ok:#4cc764; --ok-bg:#1d3a24; --red:#ff6b61; --red-bg:#4a1f1c; --warn:#f2b84b; --warn-bg:#3d3017; } }
+* { box-sizing:border-box; } [hidden] { display:none !important; }
+html,body { height:100%; margin:0; overflow:hidden; }
+body { background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",Tahoma,sans-serif; display:flex; flex-direction:column; user-select:none; }
+button,input { font:inherit; color:inherit; } button { cursor:pointer; } button:disabled { opacity:.45; cursor:default; }
+.top { display:flex; align-items:center; gap:8px; padding:10px 12px 6px; }
+.top img { width:26px; height:26px; border-radius:6px; }
+.brand { font-weight:600; font-size:15px; flex:1; }
+.sq { width:32px; height:32px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--muted); }
+.sq:hover { background:var(--hover); }
+.row { margin:6px 12px 0; padding:8px 10px; border-radius:10px; background:var(--card); border:1px solid var(--line); }
+.row label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+select,input[type=email],input[type=password],input[type=text] { width:100%; height:32px; border-radius:7px; border:1px solid var(--line);
+  background:var(--bg); color:var(--text); padding:0 8px; }
+.check { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin-top:6px; }
+.list { flex:1; min-height:0; overflow:auto; padding:4px 12px 8px; }
+.app { display:flex; gap:10px; align-items:center; padding:9px; margin-top:6px; border-radius:10px; background:var(--card); border:1px solid var(--line); }
+.app img { width:44px; height:44px; border-radius:10px; flex:none; }
+.app .t { flex:1; min-width:0; } .app .n { font-weight:600; } .app .a { font-size:12px; color:var(--muted); }
+.st { font-size:11.5px; margin-top:2px; } .st.ok { color:var(--ok); } .st.bad { color:var(--red); } .st.warn { color:var(--warn); }
+.go { border:0; border-radius:8px; background:var(--accent); color:#fff; padding:6px 12px; font-weight:600; white-space:nowrap; }
+.ghost { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:5px 10px; }
+.note { margin:6px 12px 10px; font-size:11.5px; color:var(--muted); }
+.note a { color:var(--accent); }
+.sheet { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; }
+.panel { width:100%; background:var(--bg); border-radius:14px 14px 0 0; padding:14px; max-height:88%; overflow:auto; }
+.panel h3 { margin:0 0 6px; font-size:15px; }
+.bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; margin:10px 0; }
+.bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+.btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.err { color:var(--red); background:var(--red-bg); border-radius:8px; padding:8px; margin-top:8px; font-size:12.5px; user-select:text; word-break:break-word; }
+.warnbox { color:var(--warn); background:var(--warn-bg); border-radius:8px; padding:8px; margin:6px 12px 0; font-size:12px; }
+.foot { font-size:11px; color:var(--muted); text-align:center; padding:0 12px 8px; }
+</style>
+</head>
+<body>
+<div class="top"><img src="/static/logo.png" alt=""><div class="brand">Downloadal</div>
+  <button class="sq" id="reload" title="">⟳</button></div>
+
+<div class="row"><label id="l-iphone"></label><select id="device"></select>
+  <div class="st" id="devhint"></div></div>
+<div class="row"><label id="l-account"></label><input type="email" id="apple" autocomplete="username" spellcheck="false" dir="ltr">
+  <div class="check"><input type="checkbox" id="remember" checked><span id="l-remember"></span></div>
+  <div class="check" id="signedrow" hidden><button class="ghost" id="signout"></button></div></div>
+<div class="warnbox" id="limit" hidden></div>
+
+<div class="list" id="apps"></div>
+<div class="note" id="notes"></div>
+<div class="foot"><label class="check" style="justify-content:center"><input type="checkbox" id="autostart"><span id="l-autostart"></span></label>
+  <span id="ver"></span> · Copyright (c) 2026 IbnKabed</div>
+
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
+
+<script>
+const SECRET = document.querySelector('meta[name="dl"]').content;
+const AR = document.documentElement.lang === "ar";
+const T = (en, ar) => AR ? ar : en;
+const $ = id => document.getElementById(id);
+let S = null, selected = localStorage.getItem("udid") || "", typing = false;
+
+async function api(path, body) {
+  const r = await fetch("/api/" + path, { method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", "x-dl": SECRET }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json(); S = data; render(); return data;
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function days(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+  return d ? T(`${d} d ${h} h`, `${d} يوم و${h} ساعة`) : T(`${h} h`, `${h} ساعة`); }
+
+function texts() {
+  $("reload").title = T("Look for iPhones", "ابحث عن الجوالات");
+  $("l-iphone").textContent = T("iPhone", "الجوال");
+  $("l-account").textContent = T("Apple Account (a free one is enough)", "حساب Apple (يكفي حساب مجاني)");
+  $("l-remember").textContent = T("Remember the password to renew apps every week by itself", "احفظ كلمة المرور ليجدد التطبيقات كل أسبوع وحده");
+  $("l-autostart").textContent = T("Start with Windows (renewals need it)", "يعمل مع بدء Windows (يلزم للتجديد)");
+  $("signout").textContent = T("Forget the saved password", "انسَ كلمة المرور المحفوظة");
+  $("notes").innerHTML = T(
+    "Your password goes to Apple only. With a free Apple Account an app works for 7 days; Downloadal renews it while it runs and the iPhone is on the same Wi-Fi or on the cable. Apple allows 3 such apps on one iPhone. First time: turn on <b>Developer Mode</b> (Settings › Privacy &amp; Security) and trust your account (Settings › General › VPN &amp; Device Management).",
+    "كلمة المرور تذهب إلى Apple وحدها. بحساب Apple المجاني يعمل التطبيق 7 أيام، ويجدده Downloadal ما دام يعمل والجوال على شبكة Wi-Fi نفسها أو بالكابل. تسمح Apple بثلاثة تطبيقات كهذه على الجوال الواحد. أول مرة: فعّل <b>وضع المطوّر</b> (الإعدادات › الخصوصية والأمن) ثم وثّق حسابك (الإعدادات › عام › إدارة VPN والجهاز).");
+}
+
+function stepText(step) {
+  return ({ downloading: T("Downloading the app…", "تحميل التطبيق…"), starting: T("Starting…", "يبدأ…"),
+    "signing-in": T("Signing in to Apple…", "تسجيل الدخول إلى Apple…"), preparing: T("Preparing your iPhone…", "تجهيز الجوال…"),
+    signing: T("Signing the app…", "توقيع التطبيق…"), installing: T("Installing on the iPhone…", "التثبيت على الجوال…"),
+    failed: T("Failed", "تعذّر") })[step] || step || "";
+}
+
+function errText(e) {
+  if (!e) return "";
+  if (e === "needs-sign-in") return T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».");
+  if (e === "busy") return T("Another install is running.", "يوجد تثبيت آخر جارٍ.");
+  if (e === "apple-id") return T("Type your Apple Account email.", "اكتب بريد حساب Apple.");
+  return e;
+}
+
+function render() {
+  if (!S) return;
+  $("ver").textContent = "Downloadal " + S.version;
+  $("autostart").checked = !!S.settings.autostart;
+  if (!typing && !$("apple").value) $("apple").value = S.settings.apple_id || "";
+  $("signedrow").hidden = !S.installed.some(r => r.saved);
+  // devices
+  const devs = S.devices || [];
+  if (!devs.some(d => d.udid === selected) && devs.length) selected = devs[0].udid;
+  $("device").innerHTML = devs.length ? devs.map(d => `<option value="${esc(d.udid)}" ${d.udid === selected ? "selected" : ""}>${esc(d.name || "iPhone")} — iOS ${esc(d.ios || "?")} (${d.connection === "wifi" ? "Wi-Fi" : T("cable", "كابل")})</option>`).join("")
+    : `<option value="">${T("No iPhone found", "لا يوجد جوال")}</option>`;
+  $("devhint").textContent = devs.length ? "" : T("Connect the iPhone with a cable, unlock it and tap Trust. Apple Devices (or iTunes) must be installed.",
+    "صِل الجوال بالكابل، وافتح قفله، واضغط «وثوق». ويلزم تثبيت Apple Devices (أو iTunes).");
+  const mine = S.installed.filter(r => r.udid === selected);
+  $("limit").hidden = mine.length < S.limit;
+  $("limit").textContent = T(`Apple allows ${S.limit} apps from a free account on one iPhone. Delete one from the iPhone before adding another.`,
+    `تسمح Apple بـ ${S.limit} تطبيقات من الحساب المجاني على الجوال الواحد. احذف واحدًا من الجوال قبل إضافة غيره.`);
+  // apps
+  $("apps").innerHTML = S.apps.map(a => {
+    const r = mine.find(x => x.app === a.key);
+    let status = "", cls = "";
+    if (r && r.attention) { status = errText(r.attention); cls = "bad"; }
+    else if (r) { status = r.left_s > 0 ? T("Installed — works for ", "مثبّت — يعمل لمدة ") + days(r.left_s) + (r.saved ? T(", renews by itself", "، ويتجدد وحده") : "")
+                    : T("Expired — install again", "انتهى — ثبّته من جديد"); cls = r.left_s > 0 ? "ok" : "warn"; }
+    return `<div class="app"><img src="/static/apps/${a.key}.png" alt=""><div class="t"><div class="n">${esc(AR ? a.name_ar : a.name)}</div>
+      <div class="a">${esc(AR ? a.about_ar : a.about)}</div>${status ? `<div class="st ${cls}">${esc(status)}</div>` : ""}</div>
+      <button class="go" data-app="${a.key}" ${(!devs.length || S.busy) ? "disabled" : ""}>${r ? T("Reinstall", "أعد التثبيت") : T("Install", "ثبّت")}</button></div>`;
+  }).join("");
+  document.querySelectorAll("[data-app]").forEach(b => b.onclick = () => install(b.dataset.app));
+  sheet();
+}
+
+let lastAsk = "";
+function sheet() {
+  const job = S.job, phase = S.phase;
+  const active = phase || (job && (!job.done && !job.error || job.started > (Date.now() / 1000 - 600)));
+  const show = !!phase || (job && !job.closed && !window.closedJob?.[job.started]);
+  if (!show) { $("sheet").hidden = true; lastAsk = ""; return; }
+  $("sheet").hidden = false;
+  const cur = phase || job;
+  const app = S.apps.find(a => a.key === cur.app) || {};
+  const name = AR ? app.name_ar : app.name;
+  const ask = job && !phase ? job.ask : null;
+  const askKey = ask ? JSON.stringify(ask) : "";
+  if (askKey && askKey === lastAsk) return;          // keep what the user is typing
+  lastAsk = askKey;
+  let html = `<h3>${esc(name)}</h3><div>${esc(stepText(cur.step))}</div><div class="bar"><i style="width:${Math.round((cur.progress || 0) * 100)}%"></i></div>`;
+  if (ask && ask.kind === "password") {
+    html += `<label>${T("Apple Account password", "كلمة مرور حساب Apple")}</label><input type="password" id="pw" autocomplete="current-password" dir="ltr">
+      <div class="btns"><button class="go" id="send">${T("Continue", "متابعة")}</button><button class="ghost" id="stop">${T("Cancel", "إلغاء")}</button></div>`;
+  } else if (ask && ask.kind === "2fa") {
+    const to = ask.sms ? (ask.numbers || []).find(n => n.id === ask.selected)?.number : T("your Apple devices", "أجهزة Apple الخاصة بك");
+    html += `<label>${T("Verification code sent to ", "رمز التحقق المرسل إلى ")}${esc(to || "")}</label><input type="text" id="code" inputmode="numeric" maxlength="6" dir="ltr">
+      ${ask.error ? `<div class="err">${esc(ask.error)}</div>` : ""}
+      <div class="btns"><button class="go" id="send2">${T("Verify", "تحقق")}</button>
+      <button class="ghost" id="todev">${T("Send to my devices", "أرسله إلى أجهزتي")}</button>
+      ${(ask.numbers || []).map(n => `<button class="ghost" data-sms="${n.id}">SMS ${esc(n.number)}</button>`).join("")}
+      <button class="ghost" id="stop">${T("Cancel", "إلغاء")}</button></div>`;
+  } else if (job && !phase && job.done) {
+    html += `<div class="st ok">${T("Installed. Open it on the iPhone; the first time, trust your account in Settings › General › VPN & Device Management.",
+      "تم التثبيت. افتحه على الجوال، وأول مرة وثّق حسابك من الإعدادات › عام › إدارة VPN والجهاز.")}</div><div class="btns"><button class="go" id="close">${T("Done", "تم")}</button></div>`;
+  } else if (cur.error) {
+    html += `<div class="err">${esc(errText(cur.error))}</div><div class="btns"><button class="go" id="close">${T("Close", "إغلاق")}</button></div>`;
+  } else {
+    html += `<div class="btns"><button class="ghost" id="stop">${T("Cancel", "إلغاء")}</button></div>`;
+  }
+  $("panel").innerHTML = html;
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on("send", () => api("answer", { password: $("pw").value }));
+  on("send2", () => api("answer", { code: $("code").value }));
+  on("todev", () => api("answer", { devices: true }));
+  on("stop", () => api("cancel", {}));
+  on("close", () => { window.closedJob = { ...(window.closedJob || {}), [job ? job.started : 0]: true }; lastAsk = ""; $("sheet").hidden = true; });
+  document.querySelectorAll("[data-sms]").forEach(b => b.onclick = () => api("answer", { sms: Number(b.dataset.sms) }));
+  const first = $("pw") || $("code"); if (first) { first.focus(); first.onkeydown = e => { if (e.key === "Enter") ($("send") || $("send2")).click(); }; }
+}
+
+async function install(app) {
+  const apple = $("apple").value.trim();
+  if (!apple.includes("@")) { $("apple").focus(); return; }
+  window.closedJob = {};
+  await api("install", { app, udid: selected, apple_id: apple, remember: $("remember").checked });
+}
+
+$("device").onchange = e => { selected = e.target.value; localStorage.setItem("udid", selected); render(); };
+$("apple").oninput = () => { typing = true; };
+$("reload").onclick = () => api("devices", {});
+$("signout").onclick = () => api("sign-out", {});
+$("autostart").onchange = e => api("settings", { autostart: e.target.checked });
+texts();
+api("devices", {});
+setInterval(() => { if (!$("sheet").hidden || document.visibilityState === "visible") api("state"); }, 1000);
+setInterval(() => { if (document.visibilityState === "visible" && !(S && S.busy)) api("devices", {}); }, 8000);
+</script>
+</body>
+</html>

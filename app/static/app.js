@@ -214,6 +214,75 @@ async function addPhone(platform) {
 $("addios").addEventListener("click", () => addPhone("ios"));
 $("addandroid").addEventListener("click", () => addPhone("android"));
 
+// ---------- the Locational phone app (subscribers) ----------
+// The phone chosen in the list gets the app: an iPhone through a free Apple Account (the password goes to
+// Apple only, and is kept in Windows Credential Manager only when the user agrees, so the app can be renewed
+// every week), an Android phone through adb.
+const APP_STEPS = { downloading: "Downloading the app…", pairing: "Reading the iPhone's pairing…", starting: "Starting…",
+  "signing-in": "Signing in to Apple…", preparing: "Preparing the iPhone…", signing: "Signing the app…",
+  installing: "Installing on the phone…" };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function installPhoneApp() {
+  $("addmenu").hidden = true;
+  const chosen = (state.devices || []).find((d) => d.selected);
+  if (!chosen) { say("Add the phone first (the phone+ button).", "err"); return; }
+  if (!(state.access && state.access.kind === "license")) {
+    say("The Locational phone app comes with the subscription: subscribe, then enter your license key (the key button).", "err");
+    return;
+  }
+  const android = chosen.platform === "android";
+  let body = {};
+  if (!android) {
+    const ok = await ask("The app is signed with your Apple Account (a free one is enough) and installed on “" + nameOf(chosen)
+      + "”. Apple lets it run 7 days; Locational Pro renews it while your subscription is active. Your password goes to Apple only.");
+    if (!ok) return;
+    const appleId = await ask("Apple Account email", localStorage.getItem("appleId") || "");
+    if (!appleId) return;
+    localStorage.setItem("appleId", appleId.trim());
+    const remember = await ask("Keep the password in Windows Credential Manager, so the app is renewed every week by itself?");
+    body = { apple_id: appleId.trim(), remember: !!remember };
+  }
+  let v;
+  try { v = await api("/api/phone-app/install", body); } catch (e) { say(e.message, "err"); return; }
+  let asked = "";
+  for (;;) {
+    await sleep(800);
+    try { v = await api("/api/phone-app"); } catch (e) { continue; }
+    const cur = v.phase || v.job || {};
+    if (cur.error) {
+      say(cur.error === "needs-sign-in" ? "Apple asks you to sign in again: install the app once more." : cur.error, "err");
+      break;
+    }
+    if (cur.done) {
+      say(android ? "Locational is installed on “" + nameOf(chosen) + "” and set as its mock location app."
+        : "Locational is installed on “" + nameOf(chosen) + "”. The first time, trust your account on the iPhone: Settings > General > VPN & Device Management.", "ok");
+      break;
+    }
+    const q = v.job && v.job.ask;
+    const key = q ? JSON.stringify(q) : "";
+    if (q && key !== asked) {
+      asked = key;
+      if (q.kind === "password") {
+        $("askinput").type = "password";
+        const pw = await ask("Password of " + body.apple_id, "");
+        $("askinput").type = "text";
+        if (pw === null) { await api("/api/phone-app/cancel", {}); say("Stopped.", "ok"); break; }
+        await api("/api/phone-app/answer", { password: pw });
+      } else {
+        const code = await ask((q.error ? q.error + " " : "") + "Type the verification code Apple sent to your devices"
+          + (q.sms ? " (text message)" : "") + ". Leave it empty to get it by text message instead.", "");
+        if (code === null) { await api("/api/phone-app/cancel", {}); say("Stopped.", "ok"); break; }
+        const sms = (q.numbers || [])[0];
+        await api("/api/phone-app/answer", code.trim() ? { code: code.trim() } : (sms ? { sms: sms.id } : { resend: true }));
+      }
+      continue;
+    }
+    if (!q) say(APP_STEPS[cur.step] || "Working…", "ok");
+  }
+  api("/api/phone-app/clear", {}).catch(() => {});
+}
+$("getapp").addEventListener("click", installPhoneApp);
+
 $("reset").addEventListener("click", async () => {
   const b = $("reset"); b.disabled = true;
   try {
