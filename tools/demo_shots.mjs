@@ -73,4 +73,11 @@ await shot("key");
 await page.click("#keyform button");
 await sleep(1500);
 await shot("licensed");
+
+// the Locational phone app comes with the subscription: phone+ menu › Install the Locational app on the phone
+await page.click("#add");
+await sleep(600);
+await page.hover("#getapp");
+await sleep(300);
+await shot("phoneapp");
 await browser.close();
