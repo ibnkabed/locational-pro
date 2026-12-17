@@ -129,3 +129,26 @@ test("a phone pass needs a license key, not the trial", async () => {
   assert.equal(reply.status, 402);
   assert.equal((await reply.json()).reason, "license_needed");
 });
+
+// ---------- Saudi Arabia: only the page is refused (owner, 2026-12-17) ----------
+import { isPage } from "../src/worker.js";
+
+const fromSA = (path, init) => {
+  const req = new Request("https://x.test" + path, init);
+  Object.defineProperty(req, "cf", { value: { country: "SA" } });
+  return req;
+};
+test("only the page is a page", () => {
+  for (const p of ["/", "/index.html", "/pricing", "/404.html"]) assert.equal(isPage(p), true, p);
+  for (const p of ["/download/LocationalPro-Setup.exe", "/video/demo.mp4", "/img/icon.png", "/site-config.json"]) assert.equal(isPage(p), false, p);
+});
+test("from Saudi Arabia the page is refused, nothing else", async () => {
+  const env = await phoneEnv(null);
+  assert.equal((await worker.fetch(fromSA("/"), env, {})).status, 451);
+  assert.equal((await worker.fetch(fromSA("/site-config.json"), env, {})).status, 200);
+  assert.notEqual((await worker.fetch(fromSA("/img/icon.png"), env, {})).status, 451);
+  const check = await worker.fetch(fromSA("/api/check", { method: "POST", body: JSON.stringify({ machine: MACHINE, version: "1.1.0" }) }), env, {});
+  assert.notEqual((await check.json()).reason, "region");
+  const app = await worker.fetch(fromSA("/api/phone-app", { method: "POST", body: JSON.stringify({ machine: MACHINE, platform: "ios", version: "1.1.0" }) }), env, {});
+  assert.equal((await app.json()).reason, "license_needed");
+});

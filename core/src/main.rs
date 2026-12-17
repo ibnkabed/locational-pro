@@ -1,6 +1,6 @@
 //! dlcore: signs an iOS app with a free Apple Account and installs it on a connected iPhone.
 //!
-//! The engine shared by Downloadal and Locational Pro. It talks JSON lines: every event goes to stdout as one
+//! The engine of Locational Pro. It talks JSON lines: every event goes to stdout as one
 //! JSON object per line, and every answer it needs (the password, a two-factor code) comes from stdin as one
 //! JSON object per line. Logs go to stderr. The password goes to Apple only; with `--remember` it is kept in
 //! Windows Credential Manager so the app can be renewed before its 7 days end.

@@ -1,6 +1,0 @@
-fastapi
-uvicorn
-pywebview
-pystray
-pillow
-pyinstaller

@@ -62,8 +62,6 @@ ul.ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--
 .apps .card { display: flex; flex-direction: column; gap: 10px; }
 .apps .card .btn { align-self: flex-start; margin-top: auto; }
 .os { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
-.free { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; }
-.free img { width: 72px; height: 72px; border-radius: 16px; }
 .req { columns: 2; column-gap: 40px; color: var(--muted); padding-left: 20px; }
 .req li { margin-bottom: 8px; break-inside: avoid; }
 details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
@@ -72,7 +70,7 @@ details p { color: var(--muted); margin: 10px 0 2px; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 46px; color: var(--muted); font-size: 14px; }
 footer p { margin: 6px 0; }
 @media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; } .grid, .steps, .price, .apps, .free { grid-template-columns: 1fr; } .req { columns: 1; }
+  .hero { grid-template-columns: 1fr; } .grid, .steps, .price, .apps { grid-template-columns: 1fr; } .req { columns: 1; }
 }
 </style>
 </head>
@@ -167,17 +165,6 @@ footer p { margin: 6px 0; }
         <a class="btn" id="buy" href="#pricing">Subscribe</a>
         <p class="note">Secure checkout by Gumroad: cards and PayPal.</p>
       </div>
-    </div>
-  </section>
-
-  <section id="downloadal">
-    <div class="free">
-      <img src="/img/downloadal.png" alt="">
-      <div>
-        <h2>Downloadal <small style="color:var(--ok);font-size:17px">free</small></h2>
-        <p class="sub" style="margin:0">A free tool for <b>installing iOS apps from Windows</b>. Connect the iPhone, type your Apple Account and press Install: it signs the app and installs it, then renews it every 7 days over Wi-Fi. Your password goes to Apple only.</p>
-      </div>
-      <a class="btn ghost" href="/download/Downloadal.exe">Download Downloadal</a>
     </div>
   </section>
 

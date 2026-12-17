@@ -3,7 +3,7 @@ name = "dlcore"
 version = "1.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Signs and installs iOS apps with a free Apple Account; the engine of Downloadal and Locational Pro."
+description = "Signs and installs iOS apps with a free Apple Account; the engine of Locational Pro."
 publish = false
 
 [[bin]]

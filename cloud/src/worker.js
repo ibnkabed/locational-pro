@@ -5,14 +5,14 @@
 //  - Trial: one hour, counted here, tied to the PC and to the phone, started on the app's request
 //    once a phone is paired.
 //  - License: a Gumroad license key of the monthly membership, bound to the first PC that uses it.
-// Region: requests from the blocked countries are refused everywhere (site, download, video, API).
+// Region (owner, 2026-12-17): only the site's page is refused to the blocked countries. The download, the video,
+// the API, the app and payment work from anywhere, so a visitor who opened the page over a VPN is never stopped later.
 // Before launch the site answers only to the preview link; the API stays up for the test builds.
 
 const TRIAL_S = 3600;
 const TOKEN_S = 900;
 const VERIFY_CACHE_S = 600;
 const BLOCKED = new Set(["SA"]);
-const BLOCKED_BUYER_COUNTRIES = new Set(["saudi arabia", "sa"]);
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -82,7 +82,7 @@ async function grant(env, machine, kind, now, extra = {}) {
 }
 const refuse = (env, reason, status = 200) => json({ ok: false, reason, buy_url: env.BUY_URL || "", now: Math.floor(Date.now() / 1000) }, status);
 
-async function licenseAccess(env, machine, key, now, buyerRegionExempt) {
+async function licenseAccess(env, machine, key, now) {
   if (!env.GUMROAD_PRODUCT_ID) return refuse(env, "key_invalid");
   const keyHash = await sha256("lpro-key:" + key);
   let row = await env.DB.prepare("SELECT machine, verified_at, active FROM licenses WHERE key_hash = ?").bind(keyHash).first();
@@ -101,8 +101,6 @@ async function licenseAccess(env, machine, key, now, buyerRegionExempt) {
       if (row) await env.DB.prepare("UPDATE licenses SET active = 0, verified_at = ? WHERE key_hash = ?").bind(now, keyHash).run();
       return refuse(env, problem);
     }
-    const country = String(reply.purchase.ip_country || "").toLowerCase();
-    if (BLOCKED_BUYER_COUNTRIES.has(country) && !buyerRegionExempt) return refuse(env, "region", 403);
     await env.DB.prepare("INSERT OR IGNORE INTO licenses (key_hash, machine, first_at, verified_at, active) VALUES (?, ?, ?, ?, 1)")
       .bind(keyHash, machine, now, now).run();
     row = await env.DB.prepare("SELECT machine FROM licenses WHERE key_hash = ?").bind(keyHash).first();
@@ -131,13 +129,11 @@ async function check(request, env) {
   try { body = await request.json(); } catch { return json({ ok: false, reason: "bad_request" }, 400); }
   const machine = body.machine, now = Math.floor(Date.now() / 1000);
   if (!isHash(machine)) return json({ ok: false, reason: "bad_request" }, 400);
-  const exempt = list(env.ALLOW_MACHINES).has(machine);
-  if (BLOCKED.has(request.cf?.country) && !exempt) return refuse(env, "region", 403);
   if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required");
   const key = typeof body.key === "string" ? body.key.trim() : "";
   if (key) {
     if (key.length > 100) return refuse(env, "key_invalid");
-    return licenseAccess(env, machine, key, now, exempt);
+    return licenseAccess(env, machine, key, now);
   }
   return trialAccess(env, machine, typeof body.phone === "string" ? body.phone : "", body.start_trial === true, now);
 }
@@ -154,12 +150,10 @@ async function phoneApp(request, env) {
   const machine = body.machine, now = Math.floor(Date.now() / 1000);
   const app = PHONE_APPS[body.platform];
   if (!isHash(machine) || !app) return json({ ok: false, reason: "bad_request" }, 400);
-  const exempt = list(env.ALLOW_MACHINES).has(machine);
-  if (BLOCKED.has(request.cf?.country) && !exempt) return refuse(env, "region", 403);
   if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required", 403);
   const key = typeof body.key === "string" ? body.key.trim() : "";
   if (!key || key.length > 100) return refuse(env, "license_needed", 402);
-  const access = await (await licenseAccess(env, machine, key, now, exempt)).json();
+  const access = await (await licenseAccess(env, machine, key, now)).json();
   if (!access.ok) return refuse(env, access.reason || "key_invalid", 402);
   // The files are cut into parts (the site serves files up to 25 MiB); the manifest lists them.
   const listed = await env.ASSETS.fetch(new Request(new URL("/_apps/manifest.json", request.url)));
@@ -240,10 +234,8 @@ async function phonePass(request, env) {
     key = typeof body.key === "string" ? body.key.trim() : "";
   }
   if (!isHash(machine) || !PHONE_APPS[platform]) return json({ ok: false, reason: "bad_request" }, 400);
-  const exempt = list(env.ALLOW_MACHINES).has(machine);
-  if (BLOCKED.has(request.cf?.country) && !exempt) return refuse(env, "region", 403);
   if (!key || key.length > 100) return refuse(env, "license_needed", 402);
-  const access = await (await licenseAccess(env, machine, key, now, exempt)).json();
+  const access = await (await licenseAccess(env, machine, key, now)).json();
   if (!access.ok) {
     const reason = access.reason || "key_invalid";
     return refuse(env, reason, DEFINITE.has(reason) ? 402 : 503);
@@ -298,6 +290,11 @@ async function video(request, env, launched) {
     ...headers, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
 }
 
+// The page itself (what the region block covers): HTML and extension-less paths, never a file the page or the
+// app fetches (download, video, images, site-config.json).
+export const isPage = (path) => !path.startsWith("/download/") && !path.startsWith("/video/")
+  && (path === "/" || /\.html?$/i.test(path) || !/\.[a-z0-9]+$/i.test(path.split("/").pop()));
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -311,7 +308,7 @@ export default {
     if (path === "/robots.txt") return text(launched ? "User-agent: *\nAllow: /\n" : "User-agent: *\nDisallow: /\n");
     if (request.method !== "GET" && request.method !== "HEAD") return text("Method not allowed", 405);
 
-    // The owner's link: sets a cookie that opens the site before launch and passes the region block.
+    // The owner's link: sets a cookie that opens the site before launch and passes the page's region block.
     const given = url.searchParams.get("k");
     if (given !== null) {
       if (!safeEqual(given, env.PREVIEW_KEY || "")) return text("Not found", 404);
@@ -323,13 +320,12 @@ export default {
     }
     const owner = safeEqual(cookie(request, "lp_k"), env.PREVIEW_KEY || "");
     if (!launched && !owner) return text("Not found", 404);
-    if (BLOCKED.has(request.cf?.country) && !owner) {
+    if (BLOCKED.has(request.cf?.country) && !owner && isPage(path)) {
       return new Response("<!doctype html><meta charset=utf-8><title>Not available</title><body style=\"font:16px system-ui;margin:15vh auto;max-width:32em;text-align:center\"><h1>Not available in your region</h1><p>Locational Pro is not offered in your country.</p>",
         { status: 451, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
     if (path.startsWith("/_")) return text("Not found", 404);      // installer parts and the worker file itself
     if (path === "/download/LocationalPro-Setup.exe") return download(request, env);
-    if (path === "/download/Downloadal.exe") return download(request, env, "/_downloadal/");
     if (path === "/site-config.json") return json({ buy_url: env.BUY_URL || "", launched, price: "$5 / month" });
 
     if (path.startsWith("/video/")) return video(request, env, launched);

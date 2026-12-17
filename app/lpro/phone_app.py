@@ -2,7 +2,7 @@
 
 iPhone: the app is fetched from the Locational Pro service (only with an active license key), the PC's pairing
 record with that iPhone is put inside it (the app talks to the phone's own services with it), and the signing
-engine (dlcore.exe, shared with Downloadal) signs it with the user's free Apple Account and installs it. Apple
+engine (dlcore.exe) signs it with the user's free Apple Account and installs it. Apple
 makes such an install work for 7 days, so it is renewed here while the subscription runs; when the subscription
 ends, renewals stop and the app stops opening within the week.
 
@@ -151,7 +151,7 @@ def with_pairing(ipa: Path, record: bytes, out: Path, pass_token: str = "") -> P
 
 
 class Job:
-    """dlcore's install conversation (the same JSON lines as Downloadal's)."""
+    """dlcore's install conversation (JSON lines)."""
 
     def __init__(self, udid: str, apple_id: str, ipa: Path, remember: bool, saved: bool, on_end=None) -> None:
         self.udid, self.apple_id, self.ipa = udid, apple_id, ipa

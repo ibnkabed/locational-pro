@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP, DIST, WORK = ROOT / "app", ROOT / "dist", ROOT / "build"
 SETUP = DIST / "LocationalPro-Setup.exe"
-CORE = ROOT / "core" / "target" / "release" / "dlcore.exe"     # the signing engine shared with Downloadal
+CORE = ROOT / "core" / "target" / "release" / "dlcore.exe"     # the signing engine
 PHONE_REPO = "ibnkabed/locational.app"
 PHONE_SRC = ROOT.parents[1] / "iOS" / "الجوال" / "Locational App"
 PART = 20 * 1024 * 1024          # Cloudflare serves static files up to 25 MiB each

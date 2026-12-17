@@ -16,7 +16,6 @@ node_modules/
 /cloud/site/_dl/
 # the subscribers' phone apps, served only through /api/phone-app
 /cloud/site/_apps/
-/cloud/site/_downloadal/
 /cloud/site/video/*.mp4
 # local tool files stay out of Git
 .guardian-*
