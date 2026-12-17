@@ -47,12 +47,8 @@ def pin_image(color: str = "real", size: int = TRAY_SIZE) -> Image.Image:
 
 
 def confirm_close() -> bool:
-    """Yes/No box, question icon, foreground and topmost. True on Yes."""
-    try:
-        return ctypes.windll.user32.MessageBoxW(
-            None, f"Quit {APP_NAME}?\nThe phone returns to its real location.", APP_NAME, 0x50024) == 6
-    except Exception:  # noqa: BLE001
-        return False
+    """No box: closing happens at once (owner, 2026-12-16; it asked Yes/No before)."""
+    return True
 
 
 def _icon_class(pystray):
