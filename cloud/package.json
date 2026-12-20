@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "node -e \"require('fs').copyFileSync('src/worker.js','site/_worker.js')\" && wrangler pages deploy --branch main --commit-dirty=true",
+    "deploy": "node -e \"const fs=require('fs');fs.rmSync('site/_worker.js',{recursive:true,force:true});fs.mkdirSync('site/_worker.js');fs.copyFileSync('src/worker.js','site/_worker.js/index.js');fs.copyFileSync('src/ownerkeys.js','site/_worker.js/ownerkeys.js')\" && wrangler pages deploy --branch main --commit-dirty=true",
     "test": "node --test test/"
   },
   "devDependencies": {

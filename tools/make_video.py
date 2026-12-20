@@ -31,7 +31,6 @@ SCENES = [   # still (None = card), seconds, label, title, text
     ("07-tokyo", 4.6, "ANDROID", "The same on Android", "Android 12 or later, through USB debugging. Nothing is installed on the phone."),
     ("08-favorites", 4.4, "FAVORITES", "Places save themselves", "Pin the one you test most and go there with one press."),
     ("09-restored", 4.6, "STEP 4 · RESTORE", "One click brings the real location back", "Nothing of the simulated location is left on the phone."),
-    ("13-phoneapp", 4.8, "INCLUDED", "The Locational app on the phone", "Locational Pro installs it on your iPhone or Android phone. It works while your subscription is active."),
     ("10-subscribe", 4.4, "PRICING", "One hour free", "Then $5 a month for iPhone and Android. Cancel any time."),
     ("12-licensed", 4.2, "PRICING", "One key, one PC", "Paste the key from your receipt and keep working."),
     (None, 4.6, "", "Locational Pro", "A developer tool for testing location-based apps\niPhone: iOS 17.4 or later · iPhone XS, XR and newer\nAndroid: Android 12 or later"),

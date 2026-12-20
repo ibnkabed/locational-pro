@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set an Android phone's mock location from your PC (nothing installed on the phone) | Locational Pro</title>
+<meta name="description" content="Simulate GPS on a real Android phone from a Windows PC through USB debugging and Android's test location providers. Android 12 and later, no root, no app on the phone.">
+<link rel="canonical" href="https://locational-pro.pages.dev/android-mock-location-from-pc">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://locational-pro.pages.dev/android-mock-location-from-pc">
+<meta property="og:title" content="Set an Android phone's mock location from your PC (nothing installed on the phone)">
+<meta property="og:description" content="Simulate GPS on a real Android phone from a Windows PC through USB debugging and Android's test location providers. Android 12 and later, no root, no app on the phone.">
+<meta property="og:image" content="https://locational-pro.pages.dev/img/poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/icon.png">
+<style>:root{--bg:#0b1220;--card:#121b2e;--line:#22304d;--text:#eef3fb;--muted:#9fb0cc;--accent:#0a84ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--accent)}.wrap{max-width:780px;margin:0 auto;padding:0 22px}
+header{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+header img{width:32px;height:32px;border-radius:8px}header a.name{font-weight:700;color:var(--text);text-decoration:none;flex:1}
+.btn{display:inline-block;border-radius:12px;background:var(--accent);color:#fff;font-weight:650;padding:12px 20px;text-decoration:none}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.12;margin:34px 0 12px;letter-spacing:-.02em}
+h2{font-size:24px;margin:34px 0 8px}.lead{color:var(--muted);font-size:19px}
+p,li{color:#d5deec}ol li,ul li{margin:6px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:20px 0}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+nav.more{border-top:1px solid var(--line);margin-top:40px;padding-top:18px}
+footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;color:var(--muted);font-size:14px}
+img.shot{width:min(100%,330px);border-radius:16px;border:1px solid var(--line);display:block;margin:20px auto}</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="/img/icon.png" alt=""><a class="name" href="/">Locational Pro</a><a class="btn" href="/download/LocationalPro-Setup.exe">Download</a></header>
+<main>
+<h1>Set an Android phone's mock location from your PC</h1>
+<p class="lead">Android lets developer tools feed test locations to the phone. Locational Pro uses those test location providers from Windows through USB debugging, so you can move a real Android phone anywhere on the map without installing a mock-location app.</p>
+<div class="box"><b>You need:</b> Windows 10 or 11 (64-bit), an Android phone on Android 12 or later with USB debugging turned on in Developer options, and the PC and phone on the same Wi-Fi network.</div>
+<h2>Step by step</h2>
+<ol>
+<li><b>Turn on Developer options</b> (tap <i>Build number</i> seven times in Settings › About phone), then turn on <i>USB debugging</i>. Some phones, Xiaomi for example, also need <i>USB debugging (Security settings)</i>.</li>
+<li><b>Connect the phone by cable</b> and tap <i>Allow</i> on the USB debugging prompt.</li>
+<li><b>Pick a place</b> in Locational Pro and press <i>Go</i>. Every app on the phone gets that location.</li>
+<li><b>Unplug the cable.</b> The link continues over Wi-Fi until the phone restarts; plug in once and it is back.</li>
+<li><b>Restore</b> with one click, or quit the app.</li>
+</ol>
+<h2>What to expect</h2>
+<p>No root and nothing installed on the phone. The Android platform tools come from your Android SDK, or are downloaded from Google the first time you add an Android phone. Android marks the location as a test location, as it does for every developer tool, so apps that reject mock locations will notice.</p>
+<h2>Common questions</h2>
+<p><b>Which Android versions?</b> Android 12 and later.</p>
+<p><b>Do I need Android Studio?</b> No.</p>
+<p><b>Is it free?</b> The first hour is free; one $5 monthly subscription covers both iPhone and Android.</p>
+<div class="cta"><a class="btn" href="/download/LocationalPro-Setup.exe">Download for Windows</a><a class="btn ghost" href="/#video">Watch the demo</a><a class="btn ghost" href="/#pricing">Pricing</a></div>
+<nav class="more"><b>More guides</b><ul><li><a href="/change-iphone-location-on-windows">Change your iPhone's location from a Windows PC</a></li><li><a href="/android-mock-location-from-pc">Set an Android phone's mock location from your PC</a></li><li><a href="/test-location-based-apps">Test location-based apps on real phones, from Windows</a></li></ul></nav>
+</main>
+<footer>
+<p>iPhone and Xcode are trademarks of Apple Inc. Android is a trademark of Google LLC. Locational Pro is not affiliated with or endorsed by Apple or Google.</p>
+<p>Free software under the GNU GPL v3. <a href="https://github.com/ibnkabed/locational-pro" style="color:inherit">Source code on GitHub</a>. Copyright (c) 2026 IbnKabed</p>
+</footer>
+</div>
+</body>
+</html>

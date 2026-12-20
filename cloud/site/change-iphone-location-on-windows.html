@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to change your iPhone's GPS location from a Windows PC (no Mac, no jailbreak) | Locational Pro</title>
+<meta name="description" content="Set a real iPhone's GPS location from Windows over Wi-Fi with Apple's own developer location service. No Mac, no jailbreak, iOS 17.4 and later. Step-by-step guide.">
+<link rel="canonical" href="https://locational-pro.pages.dev/change-iphone-location-on-windows">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://locational-pro.pages.dev/change-iphone-location-on-windows">
+<meta property="og:title" content="How to change your iPhone's GPS location from a Windows PC (no Mac, no jailbreak)">
+<meta property="og:description" content="Set a real iPhone's GPS location from Windows over Wi-Fi with Apple's own developer location service. No Mac, no jailbreak, iOS 17.4 and later. Step-by-step guide.">
+<meta property="og:image" content="https://locational-pro.pages.dev/img/poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/icon.png">
+<style>:root{--bg:#0b1220;--card:#121b2e;--line:#22304d;--text:#eef3fb;--muted:#9fb0cc;--accent:#0a84ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--accent)}.wrap{max-width:780px;margin:0 auto;padding:0 22px}
+header{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+header img{width:32px;height:32px;border-radius:8px}header a.name{font-weight:700;color:var(--text);text-decoration:none;flex:1}
+.btn{display:inline-block;border-radius:12px;background:var(--accent);color:#fff;font-weight:650;padding:12px 20px;text-decoration:none}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.12;margin:34px 0 12px;letter-spacing:-.02em}
+h2{font-size:24px;margin:34px 0 8px}.lead{color:var(--muted);font-size:19px}
+p,li{color:#d5deec}ol li,ul li{margin:6px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:20px 0}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+nav.more{border-top:1px solid var(--line);margin-top:40px;padding-top:18px}
+footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 40px;color:var(--muted);font-size:14px}
+img.shot{width:min(100%,330px);border-radius:16px;border:1px solid var(--line);display:block;margin:20px auto}</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="/img/icon.png" alt=""><a class="name" href="/">Locational Pro</a><a class="btn" href="/download/LocationalPro-Setup.exe">Download</a></header>
+<main>
+<h1>Change your iPhone's location from a Windows PC</h1>
+<p class="lead">Developers usually simulate an iPhone's location from Xcode, which needs a Mac. Locational Pro does the same thing from Windows: it talks to the developer location service built into iOS, so the location you set is the location every app on the phone sees.</p>
+<div class="box"><b>You need:</b> Windows 10 or 11 (64-bit), an iPhone on iOS 17.4 or later (iPhone XS, XR and every newer iPhone) with Developer Mode on, the free Apple Devices app from the Microsoft Store, and the PC and phone on the same Wi-Fi network.</div>
+<h2>Step by step</h2>
+<ol>
+<li><b>Install Locational Pro</b> on your PC, and the Apple Devices app from the Microsoft Store.</li>
+<li><b>Connect the iPhone by cable once.</b> Tap <i>Trust</i> on the phone, then turn on Developer Mode (Settings › Privacy &amp; Security › Developer Mode) and restart when iOS asks.</li>
+<li><b>Pick a place.</b> Search a place by name, paste coordinates or a Google Maps link, or click on the map, then press <i>Go</i>. The iPhone is there for every app.</li>
+<li><b>Unplug the cable.</b> After the first pairing the phone is reached over Wi-Fi.</li>
+<li><b>Restore.</b> Press the restore button, or quit the app, and the iPhone returns to its real GPS location.</li>
+</ol>
+<img class="shot" src="/img/window.png" alt="Locational Pro window with a map and the Go button" loading="lazy" width="330">
+<h2>Why no jailbreak is needed</h2>
+<p>Since iOS 17, Apple exposes location simulation as a developer service over a secure tunnel, the same one Xcode uses. Locational Pro opens that tunnel from Windows and mounts the Developer Disk Image when the phone needs it. Nothing is installed on the iPhone and nothing of the simulated location stays behind after you restore.</p>
+<h2>Common questions</h2>
+<p><b>Does it work on iOS 18 and later?</b> Yes. It needs iOS 17.4 or later.</p>
+<p><b>Do I need a paid Apple developer account?</b> No.</p>
+<p><b>Is it free?</b> The first hour is free and starts when the phone is paired, with no card or account. After that it is $5 a month.</p>
+<div class="cta"><a class="btn" href="/download/LocationalPro-Setup.exe">Download for Windows</a><a class="btn ghost" href="/#video">Watch the demo</a><a class="btn ghost" href="/#pricing">Pricing</a></div>
+<nav class="more"><b>More guides</b><ul><li><a href="/change-iphone-location-on-windows">Change your iPhone's location from a Windows PC</a></li><li><a href="/android-mock-location-from-pc">Set an Android phone's mock location from your PC</a></li><li><a href="/test-location-based-apps">Test location-based apps on real phones, from Windows</a></li></ul></nav>
+</main>
+<footer>
+<p>iPhone and Xcode are trademarks of Apple Inc. Android is a trademark of Google LLC. Locational Pro is not affiliated with or endorsed by Apple or Google.</p>
+<p>Free software under the GNU GPL v3. <a href="https://github.com/ibnkabed/locational-pro" style="color:inherit">Source code on GitHub</a>. Copyright (c) 2026 IbnKabed</p>
+</footer>
+</div>
+</body>
+</html>

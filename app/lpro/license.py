@@ -36,6 +36,7 @@ MESSAGES = {
     "key_invalid": "This license key is not valid.",
     "key_other_machine": "This license key is already used on another PC. A key works on one PC only.",
     "sub_inactive": "This subscription is no longer active. Renew it to keep using Locational Pro.",
+    "too_many_tries": "Too many wrong keys. Wait an hour, then enter the key again.",
     "region": "Locational Pro is not available in your region.",
     "offline": "Locational Pro needs an internet connection. Check the connection; it retries by itself.",
     "update_required": "This version is no longer supported. Download the latest version.",

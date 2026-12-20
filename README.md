@@ -30,8 +30,8 @@
 </p>
 
 <p align="center">
-  <b>Included: the Locational app for iPhone and Android</b><br>
-  Change the location from the phone itself, away from the PC. Locational Pro installs it on your phone with your subscription.
+  <b>Want to change the location from the phone itself?</b><br>
+  That is <a href="https://locational-phone.pages.dev">Locational Phone</a>, the app for iPhone and Android, a separate subscription.
 </p>
 
 <p align="center">

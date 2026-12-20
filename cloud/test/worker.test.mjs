@@ -30,104 +30,91 @@ test("version comparison", () => {
   assert.equal(versionBelow(undefined, "1.0.0"), true);
 });
 
-// ---------- the Locational phone app: subscribers only ----------
+// ---------- a real database for the access tests (node:sqlite, shaped like D1) ----------
 import worker from "../src/worker.js";
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
 
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(fs.readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  return { raw: db, prepare(sql) {
+    let args = [];
+    const st = { bind: (...a) => { args = a; return st; },
+      first: async () => db.prepare(sql).get(...args) ?? null,
+      run: async () => db.prepare(sql).run(...args),
+      all: async () => ({ results: db.prepare(sql).all(...args) }) };
+    return st;
+  } };
+}
 const MACHINE = "a".repeat(64);
-async function phoneEnv(row) {
+async function makeEnv() {
   const pair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
   const pkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).toString("base64");
-  const files = { "/_apps/ipa.000.part": "IPA-", "/_apps/ipa.001.part": "BYTES",
-    "/_apps/manifest.json": JSON.stringify({ "Locational.ipa": { size: 9, sha256: "ff".repeat(32), parts: ["ipa.000.part", "ipa.001.part"] } }) };
-  const statement = { bind: () => statement, first: async () => row, run: async () => ({}), all: async () => ({ results: [] }) };
-  return {
-    LAUNCHED: "1", GUMROAD_PRODUCT_ID: "p", SIGNING_KEY: pkcs8, MIN_VERSION: "1.0.0",
-    DB: { prepare: () => statement },
-    ASSETS: { fetch: async (req) => {
-      const body = files[new URL(req.url).pathname];
-      return body === undefined ? new Response("no", { status: 404 }) : new Response(body);
-    } },
-  };
+  return { LAUNCHED: "1", GUMROAD_PRODUCT_ID: "p", SIGNING_KEY: pkcs8, MIN_VERSION: "1.0.0", ADMIN_TOKEN: "admin-secret-123",
+    DB: d1(), ASSETS: { fetch: async () => new Response("asset") } };
 }
-const ask = (env, body) => worker.fetch(new Request("https://x.test/api/phone-app", { method: "POST", body: JSON.stringify(body) }), env, {});
+const post = (env, path, body, headers = {}) => worker.fetch(new Request("https://x.test" + path,
+  { method: "POST", body: JSON.stringify(body), headers: { "cf-connecting-ip": "203.0.113.9", ...headers } }), env, {});
+const adminCall = (env, body, token = "admin-secret-123") => post(env, "/api/admin", body, { authorization: "Bearer " + token });
+const checkKey = async (env, key, machine = MACHINE) => (await post(env, "/api/check", { machine, key, version: "1.3.0" })).json();
+import { keyHash } from "../src/ownerkeys.js";
+const KEY = "0A1B2C3D-4E5F6071-8293A4B5-C6D7E8F9";
 
-test("the phone app needs a license key", async () => {
-  const reply = await ask(await phoneEnv(null), { machine: MACHINE, platform: "ios", version: "1.1.0" });
-  assert.equal(reply.status, 402);
-  assert.equal((await reply.json()).reason, "license_needed");
+test("the admin door is closed without the secret", async () => {
+  const env = await makeEnv();
+  assert.equal((await adminCall(env, { action: "list" }, "wrong")).status, 404);
+  assert.equal((await adminCall(env, { action: "list" }, "")).status, 404);
+  assert.equal((await adminCall({ ...env, ADMIN_TOKEN: "" }, { action: "list" }, "")).status, 404);
 });
-test("an active license gets the iPhone app with its checksum", async () => {
-  const now = Math.floor(Date.now() / 1000);
-  const env = await phoneEnv({ machine: MACHINE, verified_at: now, active: 1 });
-  const reply = await ask(env, { machine: MACHINE, key: "KEY-1", platform: "ios", version: "1.1.0" });
-  assert.equal(reply.status, 200);
-  assert.equal(await reply.text(), "IPA-BYTES");
-  assert.equal(reply.headers.get("x-checksum-sha256"), "ff".repeat(32));
-});
-test("a key bound to another PC gets nothing", async () => {
-  const env = await phoneEnv({ machine: "b".repeat(64), verified_at: 0, active: 1 });
-  const reply = await ask(env, { machine: MACHINE, key: "KEY-1", platform: "ios", version: "1.1.0" });
-  assert.equal(reply.status, 402);
-  assert.equal((await reply.json()).reason, "key_other_machine");
-});
-test("an app not uploaded yet is reported, and the hidden folder is never public", async () => {
-  const now = Math.floor(Date.now() / 1000);
-  const env = await phoneEnv({ machine: MACHINE, verified_at: now, active: 1 });
-  const reply = await ask(env, { machine: MACHINE, key: "KEY-1", platform: "android", version: "1.1.0" });
-  assert.equal((await reply.json()).reason, "not_ready");
-  const open = await worker.fetch(new Request("https://x.test/_apps/ipa.000.part"), env, {});
-  assert.equal(open.status, 404);
-});
-
-// ---------- the phone app's pass ----------
-import { PHONE_PASS_S, readPass } from "../src/worker.js";
-
-const askPass = (env, body) => worker.fetch(new Request("https://x.test/api/phone-pass", { method: "POST", body: JSON.stringify(body) }), env, {});
-
-test("a license gets a phone pass that hides the key, and the app renews it alone", async () => {
-  const now = Math.floor(Date.now() / 1000);
-  const env = await phoneEnv({ machine: MACHINE, verified_at: now, active: 1 });
-  const first = await (await askPass(env, { machine: MACHINE, key: "KEY-SECRET-1", platform: "android", version: "1.2.0" })).json();
+test("an owner key opens Locational Pro like a subscription, on one PC", async () => {
+  const env = await makeEnv();
+  const hash = await keyHash("pro", KEY);
+  assert.equal((await adminCall(env, { action: "add", product: "pro", key_hash: hash, days: 90, label: "friend" })).status, 200);
+  const first = await checkKey(env, KEY.toLowerCase());
   assert.equal(first.ok, true);
-  assert.ok(first.exp - first.now === PHONE_PASS_S);
-  assert.ok(!Buffer.from(first.pass.split(".")[0], "base64url").toString().includes("KEY-SECRET-1"));
-  const payload = await readPass(env, first.pass);
-  assert.equal(payload.p, "android");
-  assert.equal(payload.m, MACHINE);
-  const again = await (await askPass(env, { pass: first.pass })).json();
-  assert.equal(again.ok, true);
-  assert.equal((await readPass(env, again.pass)).p, "android");
+  assert.equal(first.kind, "license");
+  assert.equal((await checkKey(env, KEY, "b".repeat(64))).reason, "key_other_machine");
+  const list = await (await adminCall(env, { action: "list" })).json();
+  assert.equal(list.keys[0].bound, MACHINE);
+  assert.deepEqual(list.events.map((e) => e.event).sort(), ["activated", "created"]);
 });
-test("a forged or altered pass is refused", async () => {
-  const env = await phoneEnv({ machine: MACHINE, verified_at: Math.floor(Date.now() / 1000), active: 1 });
-  const { pass } = await (await askPass(env, { machine: MACHINE, key: "K", platform: "ios", version: "1.2.0" })).json();
-  const [body, sig] = pass.split(".");
-  const altered = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body, "base64url")), exp: 9e9 })).toString("base64url");
-  const reply = await askPass(env, { pass: altered + "." + sig });
-  assert.equal(reply.status, 401);
-  const other = await phoneEnv(null);                // signed by another key
-  assert.equal((await askPass(other, { pass })).status, 401);
+test("revoke, restore, extend and expiry", async () => {
+  const env = await makeEnv();
+  const hash = await keyHash("pro", KEY);
+  await adminCall(env, { action: "add", product: "pro", key_hash: hash, days: 1 });
+  await adminCall(env, { action: "revoke", key_hash: hash });
+  assert.equal((await checkKey(env, KEY)).reason, "sub_inactive");
+  await adminCall(env, { action: "restore", key_hash: hash });
+  assert.equal((await checkKey(env, KEY)).ok, true);
+  env.DB.raw.prepare("UPDATE owner_keys SET expires_at = 1").run();
+  assert.equal((await checkKey(env, KEY)).reason, "sub_inactive");
+  await adminCall(env, { action: "extend", key_hash: hash, days: 30 });
+  const row = env.DB.raw.prepare("SELECT expires_at FROM owner_keys").get();
+  assert.ok(row.expires_at > Date.now() / 1000 + 29 * 86400);
+  assert.equal((await checkKey(env, KEY)).ok, true);
 });
-test("when the subscription ends the pass is not renewed", async () => {
-  const now = Math.floor(Date.now() / 1000);
-  const row = { machine: MACHINE, verified_at: now, active: 1 };
-  const env = await phoneEnv(row);
-  const { pass } = await (await askPass(env, { machine: MACHINE, key: "K", platform: "android", version: "1.2.0" })).json();
-  row.verified_at = 0;                                // the cache is old: Gumroad is asked again
+test("a Phone owner key does not open Pro", async () => {
+  const env = await makeEnv();
+  await adminCall(env, { action: "add", product: "phone", key_hash: await keyHash("phone", KEY), days: 90 });
+  await adminCall(env, { action: "add", product: "pro", key_hash: await keyHash("phone", KEY), days: 90 });  // refused: exists
   const saved = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify(purchase({ subscription_ended_at: "2020-01-01T00:00:00Z" })));
-  try {
-    const reply = await askPass(env, { pass });
-    assert.equal(reply.status, 402);
-    assert.equal((await reply.json()).reason, "sub_inactive");
-  } finally {
-    globalThis.fetch = saved;
-  }
+  globalThis.fetch = async () => new Response("", { status: 404 });       // Gumroad: unknown key
+  try { assert.equal((await checkKey(env, KEY)).reason, "key_invalid"); } finally { globalThis.fetch = saved; }
 });
-test("a phone pass needs a license key, not the trial", async () => {
-  const reply = await askPass(await phoneEnv(null), { machine: MACHINE, platform: "ios", version: "1.2.0" });
-  assert.equal(reply.status, 402);
-  assert.equal((await reply.json()).reason, "license_needed");
+test("wrong keys are limited to five an hour", async () => {
+  const env = await makeEnv();
+  const saved = globalThis.fetch;
+  globalThis.fetch = async () => new Response("", { status: 404 });
+  try {
+    for (let i = 0; i < 5; i++) assert.equal((await checkKey(env, "WRONG-" + i)).reason, "key_invalid");
+    assert.equal((await checkKey(env, "WRONG-6")).reason, "too_many_tries");
+    assert.equal((await checkKey(env, "WRONG-7", "c".repeat(64))).reason, "too_many_tries");   // same address
+  } finally { globalThis.fetch = saved; }
+});
+test("the phone app endpoints left Locational Pro", async () => {
+  const env = await makeEnv();
+  for (const path of ["/api/phone-app", "/api/phone-pass"]) assert.equal((await post(env, path, {})).status, 404, path);
 });
 
 // ---------- Saudi Arabia: only the page is refused (owner, 2026-12-17) ----------
@@ -143,12 +130,39 @@ test("only the page is a page", () => {
   for (const p of ["/download/LocationalPro-Setup.exe", "/video/demo.mp4", "/img/icon.png", "/site-config.json"]) assert.equal(isPage(p), false, p);
 });
 test("from Saudi Arabia the page is refused, nothing else", async () => {
-  const env = await phoneEnv(null);
+  const env = await makeEnv();
   assert.equal((await worker.fetch(fromSA("/"), env, {})).status, 451);
   assert.equal((await worker.fetch(fromSA("/site-config.json"), env, {})).status, 200);
   assert.notEqual((await worker.fetch(fromSA("/img/icon.png"), env, {})).status, 451);
   const check = await worker.fetch(fromSA("/api/check", { method: "POST", body: JSON.stringify({ machine: MACHINE, version: "1.1.0" }) }), env, {});
   assert.notEqual((await check.json()).reason, "region");
-  const app = await worker.fetch(fromSA("/api/phone-app", { method: "POST", body: JSON.stringify({ machine: MACHINE, platform: "ios", version: "1.1.0" }) }), env, {});
-  assert.equal((await app.json()).reason, "license_needed");
+});
+
+// ---------- search engines: robots.txt names the sitemap, only after launch ----------
+test("robots.txt points to the sitemap, and the sitemap lists the page", async () => {
+  const get = (path, env) => worker.fetch(new Request("https://lp.test" + path), env, {});
+  const robots = await (await get("/robots.txt", { LAUNCHED: "1" })).text();
+  assert.match(robots, /Allow: \//);
+  assert.match(robots, /Sitemap: https:\/\/lp\.test\/sitemap\.xml/);
+  const map = await get("/sitemap.xml", { LAUNCHED: "1" });
+  assert.equal(map.status, 200);
+  assert.match(map.headers.get("content-type"), /xml/);
+  assert.match(await map.text(), /<loc>https:\/\/lp\.test\/<\/loc>/);
+  assert.match(await (await get("/robots.txt", {})).text(), /Disallow: \//);
+});
+
+test("the sitemap lists every guide, and each guide file exists", async () => {
+  const { SITE_PAGES } = await import("../src/worker.js");
+  const fs = await import("node:fs");
+  const body = await (await worker.fetch(new Request("https://lp.test/sitemap.xml"), { LAUNCHED: "1" }, {})).text();
+  for (const page of SITE_PAGES) {
+    assert.match(body, new RegExp(`<loc>https://lp\\.test/${page}</loc>`));
+    if (page) assert.ok(fs.existsSync(new URL(`../site/${page}.html`, import.meta.url)), page);
+  }
+});
+
+test("the Google Search Console ownership file stays served, from every country", async () => {
+  const reply = await worker.fetch(new Request("https://lp.test/google28a9a2a5be90bbb4.html", { cf: { country: "SA" } }), { LAUNCHED: "1" }, {});
+  assert.equal(reply.status, 200);
+  assert.equal(await reply.text(), "google-site-verification: google28a9a2a5be90bbb4.html");
 });

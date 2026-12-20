@@ -58,6 +58,11 @@ video { width: 100%; border-radius: 16px; border: 1px solid var(--line); backgro
 ul.ticks { list-style: none; padding: 0; margin: 14px 0 20px; }
 ul.ticks li { padding-left: 26px; position: relative; margin: 6px 0; color: var(--muted); }
 ul.ticks li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 700; }
+.other { display: flex; gap: 20px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+.other img { width: 64px; height: 64px; border-radius: 15px; flex: none; }
+.other h3 { margin: 0 0 4px; font-size: 19px; }
+.other p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.other .btn { flex: none; margin-left: auto; }
 .apps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .apps .card { display: flex; flex-direction: column; gap: 10px; }
 .apps .card .btn { align-self: flex-start; margin-top: auto; }
@@ -70,7 +75,7 @@ details p { color: var(--muted); margin: 10px 0 2px; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 46px; color: var(--muted); font-size: 14px; }
 footer p { margin: 6px 0; }
 @media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; } .grid, .steps, .price, .apps { grid-template-columns: 1fr; } .req { columns: 1; }
+  .hero { grid-template-columns: 1fr; } .grid, .steps, .price, .apps { grid-template-columns: 1fr; } .other { flex-direction: column; align-items: flex-start; } .other .btn { margin-left: 0; } .req { columns: 1; }
 }
 </style>
 </head>
@@ -128,24 +133,15 @@ footer p { margin: 6px 0; }
     </div>
   </section>
 
-  <section id="phone-app">
-    <h2>The Locational app, included</h2>
-    <p class="sub">Change the location from the phone itself, away from the PC. It comes with the subscription, and Locational Pro installs it on your phone.</p>
-    <div class="apps">
-      <div class="card">
-        <span class="os">iPhone</span>
-        <h3>Locational for iPhone</h3>
-        <p>Pick a place on the phone and it moves there, then back on time. Locational Pro signs it with your Apple Account (a free one is enough) and installs it; it renews it every 7 days while your subscription is active.</p>
-        <a class="btn" href="/download/LocationalPro-Setup.exe">Install from Locational Pro</a>
+  <section id="phone">
+    <div class="other">
+      <img src="/img/phone-icon.png" alt="">
+      <div>
+        <h3>Want to change the location from the phone itself?</h3>
+        <p>Locational Phone is the app for iPhone and Android: pick a place on the phone and go, no PC needed to change the location. It is a separate subscription.</p>
       </div>
-      <div class="card">
-        <span class="os">Android</span>
-        <h3>Locational for Android</h3>
-        <p>The app becomes the phone's mock location app and moves the whole phone, no PC needed after the install. Locational Pro installs it over USB debugging and turns it on for you. Android 12 or later.</p>
-        <a class="btn" href="/download/LocationalPro-Setup.exe">Install from Locational Pro</a>
-      </div>
+      <a class="btn ghost" href="https://locational-phone.pages.dev/">Locational Phone</a>
     </div>
-    <p class="note">In Locational Pro: the phone+ button › Install the Locational app on the phone. Needs an active subscription.</p>
   </section>
 
   <section id="pricing">
@@ -161,7 +157,7 @@ footer p { margin: 6px 0; }
       <div class="card main">
         <h3>Locational Pro</h3>
         <div class="amount">$5 <small>/ month</small></div>
-        <ul class="ticks"><li>iPhone and Android in one subscription</li><li>The Locational app for iPhone and Android included</li><li>License key shown right after payment and in your receipt</li><li>One key works on one PC</li><li>Cancel any time; it runs to the end of the paid month</li></ul>
+        <ul class="ticks"><li>iPhone and Android in one subscription</li><li>License key shown right after payment and in your receipt</li><li>One key works on one PC</li><li>Cancel any time; it runs to the end of the paid month</li></ul>
         <a class="btn" id="buy" href="#pricing">Subscribe</a>
         <p class="note">Secure checkout by Gumroad: cards and PayPal.</p>
       </div>
@@ -186,7 +182,6 @@ footer p { margin: 6px 0; }
     <details><summary>Does it work offline?</summary><p>No. Locational Pro checks the trial or the subscription online, so it needs an internet connection while you use it.</p></details>
     <details><summary>What happens when I cancel?</summary><p>The app keeps working until the end of the month you paid for, then asks for an active subscription.</p></details>
     <details><summary>What is different on Android?</summary><p>Nothing is installed on the phone: Locational Pro uses the test location providers built into Android 12 and later, through USB debugging. The Wi-Fi link lasts until the phone restarts; plug the cable in once and it is back. Android marks the location as a test location, as it does for every developer tool. The Android platform tools come from your Android SDK, or are downloaded from Google the first time you add an Android phone. Some phones (Xiaomi, for example) also need “USB debugging (Security settings)” turned on.</p></details>
-    <details><summary>What is the Locational app?</summary><p>An app for your iPhone or Android phone that changes its location from the phone itself. It comes with the subscription: Locational Pro installs it on the paired phone, and the app checks your subscription online about once a day. When the subscription ends, the app stops changing the location within 3 days, on iPhone and on Android. On iPhone it is signed with your own Apple Account, and Locational Pro renews that signature every 7 days while your subscription is active.</p></details>
     <details><summary>Is my location or my phone's identity sent anywhere?</summary><p>No. The places you pick stay on your PC. The service only receives anonymous hashes of the PC and the phone, to count the trial and bind the key to one PC.</p></details>
     <details><summary>Where is it available?</summary><p>Locational Pro is not offered in some countries. If it is not available in yours, this site and the app tell you so before any payment.</p></details>
   </section>
@@ -194,6 +189,7 @@ footer p { margin: 6px 0; }
   <footer>
     <p><b>Developer tool.</b> Locational Pro is made for testing your own apps on devices you own. You are responsible for following the terms of the apps and services you use it with.</p>
     <p>iPhone, iPad and Xcode are trademarks of Apple Inc. Android is a trademark of Google LLC. Locational Pro is not affiliated with or endorsed by Apple or Google.</p>
+    <p>Guides: <a href="/change-iphone-location-on-windows" style="color:inherit">Change an iPhone's location from Windows</a> · <a href="/android-mock-location-from-pc" style="color:inherit">Android mock location from a PC</a> · <a href="/test-location-based-apps" style="color:inherit">Testing location-based apps</a></p>
     <p id="source">Free software under the GNU GPL v3. <a href="https://github.com/ibnkabed/locational-pro" style="color:inherit">Source code on GitHub</a>.</p>
     <p>Copyright (c) 2026 IbnKabed</p>
   </footer>

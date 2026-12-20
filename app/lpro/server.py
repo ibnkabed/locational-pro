@@ -15,7 +15,6 @@ from contextlib import asynccontextmanager
 
 from . import android as droid
 from . import maplinks
-from .phone_app import PhoneApp
 from .devices import DeviceStore, add_by_cable
 from .paths import APP_NAME, DATA, STATIC
 
@@ -24,7 +23,6 @@ log = logging.getLogger("lpro.server")
 FAVORITES = DATA / "favorites.json"
 DEVICES = DATA / "devices.json"
 PROBE_S = 5       # how often the phone is looked for while no session is open
-RENEW_CHECK_S = 20 * 60   # how often the iPhone app's 7 days are checked
 NEAR_M = 50       # a used place this close to a favorite is that favorite
 
 
@@ -66,8 +64,7 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
     async def lifespan(app):
         if on_ready:
             on_ready(asyncio.get_running_loop())
-        tasks = [asyncio.create_task(probe()), asyncio.create_task(license.run(engine)),
-                 asyncio.create_task(renewals())]
+        tasks = [asyncio.create_task(probe()), asyncio.create_task(license.run(engine))]
         yield
         for task in tasks:
             task.cancel()
@@ -86,8 +83,6 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
     store = DeviceStore(DEVICES)
     engine.store = store
     adding = {"busy": False, "task": None}
-    phone_app = PhoneApp(license, getattr(engine, "android", None))
-    app.state.phone_app = phone_app
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -127,60 +122,6 @@ def build_app(engine, license, window=None, secret: str | None = None, on_ready=
                 except Exception as error:  # noqa: BLE001
                     log.warning("phone probe failed: %s", error)
             await asyncio.sleep(1)
-
-    async def renewals():
-        # The iPhone app lasts 7 days from its install; it is renewed here while the license runs.
-        while True:
-            await asyncio.sleep(RENEW_CHECK_S)
-            try:
-                phone_app.renew_due(list(engine.online))
-                androids = await engine._android_phones()
-                did = await asyncio.to_thread(phone_app.upkeep, list(engine.online), androids)
-                if did:
-                    log.info("phone app upkeep: %s", ", ".join(did))
-            except Exception as error:  # noqa: BLE001
-                log.warning("phone app renewal: %s", error)
-
-    @app.get("/api/phone-app")
-    async def phone_app_state():
-        return phone_app.view()
-
-    @app.post("/api/phone-app/install")
-    async def phone_app_install(body: dict = Body(...)):
-        udid = store.selected()
-        if not udid:
-            return JSONResponse({**phone_app.view(), "error": "Add the phone first (the phone+ button)."}, 400)
-        try:
-            if store.platform(udid) == "android":
-                phone = await engine.find_device()
-                if not phone or not phone.get("transport"):
-                    raise RuntimeError("The Android phone is not reachable. Connect it and try again.")
-                phone_app.install_android(phone["transport"], udid)
-            else:
-                apple_id = str(body.get("apple_id") or "").strip()
-                if "@" not in apple_id:
-                    raise ValueError("Type the email of your Apple Account.")
-                phone_app.install_ios(udid, apple_id, bool(body.get("remember", True)))
-        except PermissionError as error:
-            return JSONResponse({**phone_app.view(), "error": str(error)}, 402)
-        except (RuntimeError, ValueError) as error:
-            return JSONResponse({**phone_app.view(), "error": str(error)}, 409)
-        return phone_app.view()
-
-    @app.post("/api/phone-app/answer")
-    async def phone_app_answer(body: dict = Body(...)):
-        phone_app.answer({k: body[k] for k in ("password", "code", "sms", "devices", "resend") if k in body})
-        return phone_app.view()
-
-    @app.post("/api/phone-app/cancel")
-    async def phone_app_cancel():
-        phone_app.cancel()
-        return phone_app.view()
-
-    @app.post("/api/phone-app/clear")
-    async def phone_app_clear():
-        phone_app.clear()
-        return phone_app.view()
 
     @app.get("/api/status")
     async def status():

@@ -4,10 +4,14 @@
 // paired phone (iPhone or Android). The answer is a short-lived signed token (Ed25519), or the reason it was refused.
 //  - Trial: one hour, counted here, tied to the PC and to the phone, started on the app's request
 //    once a phone is paired.
-//  - License: a Gumroad license key of the monthly membership, bound to the first PC that uses it.
+//  - License: a Gumroad license key of the monthly membership, or a key the owner issued from his admin tool
+//    (ownerkeys.js), bound to the first PC that uses it. Wrong keys are limited to MISS_LIMIT an hour.
+// The phone apps left Locational Pro on 2026-12-20 (owner): they are Locational Phone, with its own site and service.
 // Region (owner, 2026-12-17): only the site's page is refused to the blocked countries. The download, the video,
 // the API, the app and payment work from anywhere, so a visitor who opened the page over a VPN is never stopped later.
 // Before launch the site answers only to the preview link; the API stays up for the test builds.
+
+import { admin, blocked, keyHash, missIds, missed, ownerAccess } from "./ownerkeys.js";
 
 const TRIAL_S = 3600;
 const TOKEN_S = 900;
@@ -82,32 +86,45 @@ async function grant(env, machine, kind, now, extra = {}) {
 }
 const refuse = (env, reason, status = 200) => json({ ok: false, reason, buy_url: env.BUY_URL || "", now: Math.floor(Date.now() / 1000) }, status);
 
-async function licenseAccess(env, machine, key, now) {
-  if (!env.GUMROAD_PRODUCT_ID) return refuse(env, "key_invalid");
+async function licenseAccess(env, machine, key, now, request) {
+  const ids = await missIds(request, machine);
+  if (await blocked(env, ids, now)) return refuse(env, "too_many_tries");
+  const keyHash_ = await keyHash("pro", key);
+  const owned = await ownerAccess(env, "pro", keyHash_, machine, now);
+  if (owned === "") return grant(env, machine, "license", now);
+  if (owned) return refuse(env, owned);
+  const answer = await gumroadAccess(env, machine, key, now);
+  if (!answer.ok && answer.reason === "key_invalid") await missed(env, ids, now);
+  return answer.ok ? grant(env, machine, "license", now) : refuse(env, answer.reason, answer.status);
+}
+
+// A Gumroad key: { ok } or { ok: false, reason, status }.
+async function gumroadAccess(env, machine, key, now) {
+  if (!env.GUMROAD_PRODUCT_ID) return { ok: false, reason: "key_invalid" };
   const keyHash = await sha256("lpro-key:" + key);
   let row = await env.DB.prepare("SELECT machine, verified_at, active FROM licenses WHERE key_hash = ?").bind(keyHash).first();
-  if (row && row.machine !== machine) return refuse(env, "key_other_machine");
+  if (row && row.machine !== machine) return { ok: false, reason: "key_other_machine" };
   if (!(row && row.active && now - row.verified_at < VERIFY_CACHE_S)) {
     let reply;
     try {
       reply = await gumroadVerify(env, key);
     } catch (error) {
       // Gumroad is unreachable: a key verified lately keeps working for a day, others wait.
-      if (row && row.active && now - row.verified_at < 86400) return grant(env, machine, "license", now);
-      return refuse(env, "offline", 503);
+      if (row && row.active && now - row.verified_at < 86400) return { ok: true };
+      return { ok: false, reason: "offline", status: 503 };
     }
     const problem = purchaseProblem(reply, now);
     if (problem) {
       if (row) await env.DB.prepare("UPDATE licenses SET active = 0, verified_at = ? WHERE key_hash = ?").bind(now, keyHash).run();
-      return refuse(env, problem);
+      return { ok: false, reason: problem };
     }
     await env.DB.prepare("INSERT OR IGNORE INTO licenses (key_hash, machine, first_at, verified_at, active) VALUES (?, ?, ?, ?, 1)")
       .bind(keyHash, machine, now, now).run();
     row = await env.DB.prepare("SELECT machine FROM licenses WHERE key_hash = ?").bind(keyHash).first();
-    if (!row || row.machine !== machine) return refuse(env, "key_other_machine");   // lost a race for the key
+    if (!row || row.machine !== machine) return { ok: false, reason: "key_other_machine" };   // lost a race for the key
     await env.DB.prepare("UPDATE licenses SET active = 1, verified_at = ? WHERE key_hash = ?").bind(now, keyHash).run();
   }
-  return grant(env, machine, "license", now);
+  return { ok: true };
 }
 
 async function trialAccess(env, machine, phone, startTrial, now) {
@@ -133,116 +150,9 @@ async function check(request, env) {
   const key = typeof body.key === "string" ? body.key.trim() : "";
   if (key) {
     if (key.length > 100) return refuse(env, "key_invalid");
-    return licenseAccess(env, machine, key, now);
+    return licenseAccess(env, machine, key, now, request);
   }
   return trialAccess(env, machine, typeof body.phone === "string" ? body.phone : "", body.start_trial === true, now);
-}
-
-// ---------- the Locational phone app ----------
-// Subscribers only: the request carries the same PC id and license key as /api/check; with an active license the
-// app's file is streamed from the site's hidden /_apps/ folder (never served to the public).
-const PHONE_APPS = { ios: { file: "Locational.ipa", type: "application/octet-stream" },
-  android: { file: "Locational.apk", type: "application/vnd.android.package-archive" } };
-
-async function phoneApp(request, env) {
-  let body;
-  try { body = await request.json(); } catch { return json({ ok: false, reason: "bad_request" }, 400); }
-  const machine = body.machine, now = Math.floor(Date.now() / 1000);
-  const app = PHONE_APPS[body.platform];
-  if (!isHash(machine) || !app) return json({ ok: false, reason: "bad_request" }, 400);
-  if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required", 403);
-  const key = typeof body.key === "string" ? body.key.trim() : "";
-  if (!key || key.length > 100) return refuse(env, "license_needed", 402);
-  const access = await (await licenseAccess(env, machine, key, now)).json();
-  if (!access.ok) return refuse(env, access.reason || "key_invalid", 402);
-  // The files are cut into parts (the site serves files up to 25 MiB); the manifest lists them.
-  const listed = await env.ASSETS.fetch(new Request(new URL("/_apps/manifest.json", request.url)));
-  const entry = listed.ok ? (await listed.json())[app.file] : null;
-  if (!entry || !Array.isArray(entry.parts) || !entry.parts.length) return refuse(env, "not_ready", 404);
-  const { readable, writable } = new TransformStream();
-  (async () => {
-    try {
-      for (const part of entry.parts) {
-        const reply = await env.ASSETS.fetch(new Request(new URL("/_apps/" + part, request.url)));
-        if (!reply.ok) throw new Error("missing part " + part);
-        await reply.body.pipeTo(writable, { preventClose: true });
-      }
-      await writable.close();
-    } catch (error) {
-      await writable.abort(error);
-    }
-  })().catch(() => {});
-  return new Response(readable, { headers: { "content-type": app.type, "cache-control": "no-store",
-    "content-length": String(entry.size), "content-disposition": `attachment; filename="${app.file}"`,
-    "x-checksum-sha256": entry.sha256 || "" } });
-}
-
-// ---------- the phone app's pass ----------
-// The Locational phone app works only while it holds a pass: a token signed like the PC's, of kind "phone", valid
-// PHONE_PASS_S. Locational Pro gets the first one with the license key when it installs the app; the app then renews
-// it here by itself (with the pass alone) about once a day. The license key travels inside the pass encrypted with a
-// key only this service has, so the app never reads it and nothing more is stored. When the subscription ends the
-// renewal is refused and the app stops changing the location within PHONE_PASS_S.
-export const PHONE_PASS_S = 3 * 86400;
-const DEFINITE = new Set(["key_invalid", "key_other_machine", "sub_inactive", "region", "license_needed"]);
-
-async function passSecret(env) {
-  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("lpro-phone-pass:" + env.SIGNING_KEY));
-  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
-}
-const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - text.length % 4) % 4)), (c) => c.charCodeAt(0));
-
-async function sealKey(env, key) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await passSecret(env), new TextEncoder().encode(key));
-  return b64u(new Uint8Array([...iv, ...new Uint8Array(sealed)]));
-}
-async function openKey(env, sealed) {
-  const bytes = unb64u(sealed);
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, await passSecret(env), bytes.slice(12));
-  return new TextDecoder().decode(plain);
-}
-
-// The payload of a pass this service signed (expired or not), or null.
-export async function readPass(env, token) {
-  try {
-    const [body, signature] = String(token).split(".");
-    const jwk = await crypto.subtle.exportKey("jwk", await crypto.subtle.importKey("pkcs8",
-      Uint8Array.from(atob(env.SIGNING_KEY), (c) => c.charCodeAt(0)), { name: "Ed25519" }, true, ["sign"]));
-    const pub = await crypto.subtle.importKey("jwk", { kty: "OKP", crv: "Ed25519", x: jwk.x }, { name: "Ed25519" }, false, ["verify"]);
-    if (!await crypto.subtle.verify("Ed25519", pub, unb64u(signature), new TextEncoder().encode(body))) return null;
-    const payload = JSON.parse(new TextDecoder().decode(unb64u(body)));
-    return payload.k === "phone" ? payload : null;
-  } catch {
-    return null;
-  }
-}
-
-async function phonePass(request, env) {
-  let body;
-  try { body = await request.json(); } catch { return json({ ok: false, reason: "bad_request" }, 400); }
-  const now = Math.floor(Date.now() / 1000);
-  let machine, key, platform;
-  if (typeof body.pass === "string") {                // the app renews its own pass
-    const old = await readPass(env, body.pass);
-    if (!old) return refuse(env, "key_invalid", 401);
-    machine = old.m; platform = old.p;
-    try { key = await openKey(env, old.ek); } catch { return refuse(env, "key_invalid", 401); }
-  } else {                                            // Locational Pro, with the license key
-    machine = body.machine; platform = body.platform;
-    if (versionBelow(body.version, env.MIN_VERSION)) return refuse(env, "update_required", 403);
-    key = typeof body.key === "string" ? body.key.trim() : "";
-  }
-  if (!isHash(machine) || !PHONE_APPS[platform]) return json({ ok: false, reason: "bad_request" }, 400);
-  if (!key || key.length > 100) return refuse(env, "license_needed", 402);
-  const access = await (await licenseAccess(env, machine, key, now)).json();
-  if (!access.ok) {
-    const reason = access.reason || "key_invalid";
-    return refuse(env, reason, DEFINITE.has(reason) ? 402 : 503);
-  }
-  const exp = now + PHONE_PASS_S;
-  const pass = await sign(env, { k: "phone", m: machine, p: platform, ek: await sealKey(env, key), iat: now, exp });
-  return json({ ok: true, pass, now, exp });
 }
 
 // ---------- the site ----------
@@ -292,6 +202,9 @@ async function video(request, env, launched) {
 
 // The page itself (what the region block covers): HTML and extension-less paths, never a file the page or the
 // app fetches (download, video, images, site-config.json).
+// Every public page, for /sitemap.xml: the home page and the guides (site/<name>.html).
+export const SITE_PAGES = ["", "change-iphone-location-on-windows", "android-mock-location-from-pc", "test-location-based-apps"];
+
 export const isPage = (path) => !path.startsWith("/download/") && !path.startsWith("/video/")
   && (path === "/" || /\.html?$/i.test(path) || !/\.[a-z0-9]+$/i.test(path.split("/").pop()));
 
@@ -302,10 +215,15 @@ export default {
     const launched = env.LAUNCHED === "1";
 
     if (path === "/api/check" && request.method === "POST") return check(request, env);
-    if (path === "/api/phone-app" && request.method === "POST") return phoneApp(request, env);
-    if (path === "/api/phone-pass" && request.method === "POST") return phonePass(request, env);
+    if (path === "/api/admin" && request.method === "POST") return admin(request, env);
     if (path.startsWith("/api/")) return json({ ok: false, reason: "not_found" }, 404);
-    if (path === "/robots.txt") return text(launched ? "User-agent: *\nAllow: /\n" : "User-agent: *\nDisallow: /\n");
+    if (path === "/robots.txt") return text(launched ? `User-agent: *\nAllow: /\nSitemap: ${url.origin}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n");
+    // Google Search Console ownership file (kept for good: removing it drops the verification).
+    if (path === "/google28a9a2a5be90bbb4.html") return new Response("google-site-verification: google28a9a2a5be90bbb4.html",
+      { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (path === "/sitemap.xml" && launched) return new Response(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${SITE_PAGES.map((p) => `  <url><loc>${url.origin}/${p}</loc></url>\n`).join("")}</urlset>\n`,
+      { headers: { "content-type": "application/xml; charset=utf-8" } });
     if (request.method !== "GET" && request.method !== "HEAD") return text("Method not allowed", 405);
 
     // The owner's link: sets a cookie that opens the site before launch and passes the page's region block.
@@ -324,7 +242,7 @@ export default {
       return new Response("<!doctype html><meta charset=utf-8><title>Not available</title><body style=\"font:16px system-ui;margin:15vh auto;max-width:32em;text-align:center\"><h1>Not available in your region</h1><p>Locational Pro is not offered in your country.</p>",
         { status: 451, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
-    if (path.startsWith("/_")) return text("Not found", 404);      // installer parts and the worker file itself
+    if (path.startsWith("/_")) return text("Not found", 404);      // installer parts and the worker files
     if (path === "/download/LocationalPro-Setup.exe") return download(request, env);
     if (path === "/site-config.json") return json({ buy_url: env.BUY_URL || "", launched, price: "$5 / month" });
 

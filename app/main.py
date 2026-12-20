@@ -79,11 +79,6 @@ def selftest() -> int:
         license.verify_token  # noqa: B018
         assert (paths.STATIC / "index.html").exists() and (paths.ASSETS / "tray-pin.png").exists()
         tray.pin_image("real")
-        from lpro import phone_app
-        import subprocess
-        out = subprocess.run([str(phone_app.core_exe()), "version"], capture_output=True, timeout=30,
-                             creationflags=phone_app.NO_WINDOW).stdout.decode()
-        assert '"version"' in out, "the signing engine did not answer"
     except Exception as error:  # noqa: BLE001
         result = {"ok": False, "error": f"{error.__class__.__name__}: {error}"}
     (DATA / "selftest.json").write_text(json.dumps(result), encoding="utf-8")
