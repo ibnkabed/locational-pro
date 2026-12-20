@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 import zipfile
@@ -37,17 +38,18 @@ MIN_SDK = 31                      # Android 12: the first with `cmd location pro
 TCP_PORT = 5555
 PROVIDERS = ("gps", "network", "fused")
 HOLD_MARK = "lpro_hold"
-TOOLS_URL = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
+_TOOLS_OS = "darwin" if sys.platform == "darwin" else "windows"
+TOOLS_URL = f"https://dl.google.com/android/repository/platform-tools-latest-{_TOOLS_OS}.zip"
 TOOLS_DIR = DATA / "platform-tools"
-TOOL_FILES = ("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")
+TOOL_FILES = ("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll") if os.name == "nt" else ("adb",)
 ADD_WAIT_S = 90
 RECONNECT_EVERY_S = 15
 
 WHY = {
-    "adb": "The Android tools could not be started on this PC.",
-    "android_none": "The Android phone is not visible. Unlock it and keep it on the same Wi-Fi network as this PC. "
+    "adb": "The Android tools could not be started on this computer.",
+    "android_none": "The Android phone is not visible. Unlock it and keep it on the same Wi-Fi network as this computer. "
                     "After the phone restarts, plug the cable in once: Locational Pro reaches it over Wi-Fi again.",
-    "unauthorized": "The Android phone is connected but has not allowed this PC. Unlock it and tap Allow on "
+    "unauthorized": "The Android phone is connected but has not allowed this computer. Unlock it and tap Allow on "
                     "“Allow USB debugging”.",
 }
 
@@ -98,7 +100,9 @@ def download_tools(url: str = TOOLS_URL, target: Path = TOOLS_DIR) -> str:
             tmp = target / (wanted + ".tmp")
             tmp.write_bytes(data)
             tmp.replace(target / wanted)
-    return str(target / "adb.exe")
+            if os.name != "nt":
+                (target / wanted).chmod(0o755)
+    return str(target / TOOL_FILES[0])
 
 
 def parse_devices(text: str) -> list[dict]:
@@ -311,7 +315,7 @@ async def add_by_cable(android: Android, store, wait_s: float = ADD_WAIT_S) -> d
         await asyncio.sleep(2)
     if phone is None:
         if waiting:
-            raise RuntimeError("The Android phone is connected but did not allow this PC: unlock it and tap Allow "
+            raise RuntimeError("The Android phone is connected but did not allow this computer: unlock it and tap Allow "
                                "on “Allow USB debugging”.")
         raise RuntimeError("No Android phone was connected by cable within a minute and a half. Turn on "
                            "USB debugging first: Settings > Developer options.")

@@ -23,3 +23,5 @@ node_modules/
 /video/page-*.png
 *.local.url
 /cloud/site/_worker.js
+/mac/dist/
+/mac/build/

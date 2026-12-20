@@ -67,7 +67,7 @@ let access = {}, lockOpen = false;
 const clock = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
 const LOCK_TITLES = {
   trial_ready: "One hour free", trial_over: "The free trial has ended", key_invalid: "License key not valid",
-  key_other_machine: "Key used on another PC", sub_inactive: "Subscription not active",
+  key_other_machine: "Key used on another computer", sub_inactive: "Subscription not active",
   region: "Not available in your region", offline: "No internet connection", update_required: "Update required",
   checking: "Checking access…", licensed: "License active", trial: "Free trial running",
 };
@@ -104,7 +104,7 @@ $("keyform").addEventListener("submit", async (e) => {
     const s = await api("/api/access/activate", { key: $("key").value });
     render(s);
     const a = s.access || {};
-    if (a.status === "licensed") { m.className = "msg ok"; m.textContent = "License activated on this PC."; $("key").value = ""; lockOpen = false; renderAccess(a); }
+    if (a.status === "licensed") { m.className = "msg ok"; m.textContent = "License activated on this computer."; $("key").value = ""; lockOpen = false; renderAccess(a); }
     else { m.className = "msg err"; m.textContent = a.message || "The key could not be activated."; }
   } catch (err) { m.className = "msg err"; m.textContent = err.message; }
 });

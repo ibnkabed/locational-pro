@@ -13,6 +13,8 @@ import base64
 import hashlib
 import json
 import logging
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -34,7 +36,7 @@ MESSAGES = {
     "trial_ready": "Your one-hour free trial starts when your phone is paired.",
     "trial_over": "The free trial has ended. Subscribe to keep using Locational Pro.",
     "key_invalid": "This license key is not valid.",
-    "key_other_machine": "This license key is already used on another PC. A key works on one PC only.",
+    "key_other_machine": "This license key is already used on another computer. A key works on one computer only.",
     "sub_inactive": "This subscription is no longer active. Renew it to keep using Locational Pro.",
     "too_many_tries": "Too many wrong keys. Wait an hour, then enter the key again.",
     "region": "Locational Pro is not available in your region.",
@@ -44,15 +46,24 @@ MESSAGES = {
 
 
 def machine_id() -> str:
-    """A stable, anonymous id of this Windows installation."""
+    """A stable, anonymous id of this Windows installation (MachineGuid), or of this Mac (IOPlatformUUID)."""
     guid = ""
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
-                            winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
-            guid = str(winreg.QueryValueEx(key, "MachineGuid")[0])
-    except Exception as error:  # noqa: BLE001
-        log.warning("MachineGuid unreadable: %s", error)
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True,
+                                 timeout=10).stdout
+            guid = next((line.split("=", 1)[1].strip().strip('"') for line in out.splitlines()
+                         if '"IOPlatformUUID"' in line), "")
+        except Exception as error:  # noqa: BLE001
+            log.warning("IOPlatformUUID unreadable: %s", error)
+    else:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
+                                winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as key:
+                guid = str(winreg.QueryValueEx(key, "MachineGuid")[0])
+        except Exception as error:  # noqa: BLE001
+            log.warning("MachineGuid unreadable: %s", error)
     if not guid:
         import uuid
         guid = f"node-{uuid.getnode():x}"

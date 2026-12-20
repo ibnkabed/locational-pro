@@ -21,6 +21,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -58,7 +59,7 @@ class State:
 WHY = {
     "service": "Apple's device service is not running on this PC. Install or open the Apple Devices app "
                "(Microsoft Store); Locational Pro restarts the service by itself when it can.",
-    "none": "No iPhone is visible. Unlock its screen and make sure it is on the same Wi-Fi network as this PC. "
+    "none": "No iPhone is visible. Unlock its screen and make sure it is on the same Wi-Fi network as this computer. "
             "A new iPhone must be added once by cable with the phone+ button.",
     "locked": "The iPhone is visible but refused the connection. Unlock its screen, and tap Trust if it asks.",
 }
@@ -99,10 +100,21 @@ def explain(error: BaseException) -> str:
     if name in ("PasswordRequiredError", "NotTrustedError", "PairingDialogResponsePendingError"):
         return "Unlock the iPhone and tap Trust, then try again."
     if name in ("NotPairedError", "UserDeniedPairingError", "InvalidHostIDError", "FatalPairingError"):
-        return "This iPhone is not paired with this PC. Add it by cable with the phone+ button."
+        return "This iPhone is not paired with this computer. Add it by cable with the phone+ button."
     if name == "DeveloperDiskImageNotFoundError":
         return "The developer image for this iOS version could not be downloaded. Check the internet connection."
     return str(error) or name
+
+
+class NoServiceWatch:
+    """On a Mac there is no Apple Devices service to heal: usbmuxd is part of macOS."""
+    healing = False
+
+    def event(self, kind: str, **extra) -> None:
+        pass
+
+    async def observe(self, why: str) -> None:
+        pass
 
 
 class LocationEngine:
@@ -114,9 +126,11 @@ class LocationEngine:
         self._info = None       # DeviceInfo channel
         self._proc = None       # ProcessControl channel
         self.listeners: list = []       # callables(state_dict), e.g. the tray
-        if apple_watch is None:
+        if apple_watch is None and os.name == "nt":
             from .apple_service import AppleServiceWatch
             apple_watch = AppleServiceWatch()
+        elif apple_watch is None:
+            apple_watch = NoServiceWatch()   # a Mac's own usbmuxd needs no healing
         self.apple = apple_watch        # heals Apple's service when it loses the phone
         self.store = None               # DeviceStore: saved phones, the chosen one first
         self.online: list[str] = []     # ids of the phones seen now (Apple's service, and adb)
