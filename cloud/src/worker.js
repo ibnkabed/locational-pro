@@ -244,6 +244,7 @@ export default {
     }
     if (path.startsWith("/_")) return text("Not found", 404);      // installer parts and the worker files
     if (path === "/download/LocationalPro-Setup.exe") return download(request, env);
+    if (path === "/download/LocationalPro-Mac.dmg") return download(request, env, "/_dl/dmg/");
     if (path === "/site-config.json") return json({ buy_url: env.BUY_URL || "", launched, price: "$5 / month" });
 
     if (path.startsWith("/video/")) return video(request, env, launched);

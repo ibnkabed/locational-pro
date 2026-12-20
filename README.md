@@ -5,7 +5,7 @@
 <h1 align="center">Locational Pro</h1>
 
 <p align="center">
-  <b>Set your iPhone's or Android phone's location from your PC.</b><br>
+  <b>Set your iPhone's or Android phone's location from your computer.</b><br>
   Pick a point on the map, press Go, and the whole phone is there.<br>
   Over Wi-Fi. No jailbreak, no root, nothing installed on the phone. One click brings the real location back.
 </p>
@@ -26,7 +26,7 @@
 <p align="center">
   <b>iPhone:</b> iOS 17.4 or later · iPhone XS, XR and every newer iPhone<br>
   <b>Android:</b> Android 12 or later<br>
-  Windows 10 and 11
+  Windows 10 and 11 · Mac with Apple silicon, macOS 12 or later (open it once with Open Anyway)
 </p>
 
 <p align="center">
