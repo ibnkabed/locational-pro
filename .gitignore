@@ -25,3 +25,4 @@ node_modules/
 /cloud/site/_worker.js
 /mac/dist/
 /mac/build/
+/cloud-artifacts/

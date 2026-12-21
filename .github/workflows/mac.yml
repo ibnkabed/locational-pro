@@ -4,9 +4,6 @@ name: Mac
 # built app with --selftest, opens it and asks its own server, and keeps the DMG as an artifact for the page.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["mac/**", "app/**", "requirements.txt", ".github/workflows/mac.yml"]
 
 permissions:
   contents: read
