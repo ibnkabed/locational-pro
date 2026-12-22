@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://locational-pro.pages.dev"><img src=".github/readme/download.svg" width="300" alt="Download for Windows"></a>
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/demo.gif" width="760" alt="Locational Pro in 53 seconds: pair an iPhone or an Android phone, search a place, press Go, restore the real location"></a>
 </p>
 
 <p align="center">
-  <a href="https://locational-pro.pages.dev"><img src=".github/readme/demo.gif" width="760" alt="Locational Pro in 53 seconds: pair an iPhone or an Android phone, search a place, press Go, restore the real location"></a>
+  <a href="https://locational-pro.pages.dev"><img src=".github/readme/download.svg" width="300" alt="Download for Windows"></a>
 </p>
 
 <p align="center">
