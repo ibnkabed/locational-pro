@@ -92,6 +92,7 @@ def main() -> int:
         if not good:
             bad.append(name)
 
+    user32.SystemParametersInfoW(0x2001, 0, None, 0)      # SPI_SETFOREGROUNDLOCKTIMEOUT: any program may take the focus
     other = subprocess.Popen([sys.executable, "-c", OTHER_CODE])
     until(lambda: windows(OTHER), 20)
     thief = windows(OTHER)[0]
@@ -106,7 +107,6 @@ def main() -> int:
         return 1
     # Another program takes the focus for a moment while the window opens.
     time.sleep(0.1)
-    key(0x12)
     user32.SetForegroundWindow(thief)
     result["focus was taken"] = user32.GetForegroundWindow() == thief
     time.sleep(3)
@@ -115,11 +115,16 @@ def main() -> int:
     hwnd = (windows(title) or [0])[0]
     if hwnd:
         check("has the focus again", user32.GetForegroundWindow() == hwnd, user32.GetForegroundWindow() == hwnd)
-    for turn in ("first", "second"):
+
+    def show_again(why: str) -> None:
         if not shown():
             subprocess.Popen(command)
             until(shown, 30)
             time.sleep(3)
+        check(f"open before {why}", shown(), shown())
+
+    for turn in ("first", "second"):
+        show_again(f"Escape, {turn} opening")
         key(0x1B)
         took = until(lambda: not shown(), 3)
         check(f"Escape hides it, {turn} opening", took, took is not None)
@@ -127,10 +132,7 @@ def main() -> int:
             shot(out, f"2-escape-{turn}")
             break
         time.sleep(1)
-    if not shown():
-        subprocess.Popen(command)
-        until(shown, 30)
-        time.sleep(3)
+    show_again("the click")
     click(100, 120)
     took = until(lambda: not shown(), 3)
     check("a click outside hides it", took, took is not None)
