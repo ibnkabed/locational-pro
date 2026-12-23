@@ -71,6 +71,22 @@ def click(x: int, y: int) -> None:
     user32.mouse_event(4, 0, 0, 0, 0)
 
 
+class GuiThreadInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD)] + [
+        (n, ctypes.c_ssize_t) for n in ("active", "focus", "capture", "menu", "move", "caret")] + [("rect", wintypes.RECT)]
+
+
+def keyboard() -> str:
+    """The class of the control that has the keyboard, or why none has it."""
+    info = GuiThreadInfo()
+    info.cbSize = ctypes.sizeof(info)
+    if not user32.GetGUIThreadInfo(0, ctypes.byref(info)):
+        return "unknown"
+    name = ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(ctypes.c_ssize_t(info.focus), name, 128)
+    return f"{name.value or 'no control'} (flags {info.flags})"
+
+
 def shot(folder: Path, name: str) -> None:
     try:
         from PIL import ImageGrab
@@ -125,6 +141,8 @@ def main() -> int:
 
     for turn in ("first", "second"):
         show_again(f"Escape, {turn} opening")
+        result[f"keyboard, {turn} opening"] = keyboard()
+        print("     the keyboard is in", keyboard(), flush=True)
         key(0x1B)
         took = until(lambda: not shown(), 3)
         check(f"Escape hides it, {turn} opening", took, took is not None)
