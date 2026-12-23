@@ -20,7 +20,31 @@ WIDTH, HEIGHT = 400, 640      # logical pixels
 MARGIN = 12                   # physical pixels between the window and the screen edge
 REOPEN_GUARD_S = 0.4          # a click on the icon that just hid the window must not reopen it
 GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW = -20, 0x80, 0x40000
+WATCH_MS, OPENING_LOOKS = 250, 4   # how often the active window is looked at, and how many looks belong to the opening
 OFFSCREEN = -20000            # where the window waits, unseen, while its page loads
+
+
+user32 = ctypes.WinDLL("user32")
+user32.GetForegroundWindow.restype = user32.GetAncestor.restype = ctypes.c_ssize_t
+user32.GetAncestor.argtypes = [ctypes.c_ssize_t, wintypes.UINT]
+user32.SetForegroundWindow.argtypes = [ctypes.c_ssize_t]
+user32.GetAsyncKeyState.restype = ctypes.c_short
+
+
+def take_focus(hwnd: int) -> None:
+    user32.SetForegroundWindow(hwnd)
+    if user32.GetForegroundWindow() != hwnd:
+        # Windows refused the foreground (the request did not come from a click on this
+        # app). A tap on Alt lifts the refusal; without the foreground the flyout would
+        # not notice a click outside it and would stay open.
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(hwnd)
+
+
+def pressed() -> bool:
+    """A mouse button was pressed since the last call."""
+    return bool((user32.GetAsyncKeyState(1) | user32.GetAsyncKeyState(2)) & 1)
 
 
 class _GUID(ctypes.Structure):
@@ -81,6 +105,8 @@ class Flyout:
         self.native = None
         self.visible = False
         self._hidden_at = 0.0
+        self._watch = None
+        self._owned, self._looks, self._outside, self._front = False, 0, 0, 0
         self._quitting = False
         self._ready = threading.Event()
 
@@ -113,7 +139,10 @@ class Flyout:
                 user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
                 style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
                 user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
-                self.native.Deactivate += self._on_deactivate
+                from System.Windows.Forms import Timer
+                self._watch = Timer()
+                self._watch.Interval = WATCH_MS
+                self._watch.Tick += self._look
             self.native.Invoke(Action(setup))
             # WebView2 cannot start inside a hidden window, so the window starts off-screen and
             # is hidden once its page is loaded.
@@ -130,14 +159,39 @@ class Flyout:
         self.hide()                # Alt+F4 hides; only Quit from the tray closes
         return False
 
-    def _on_deactivate(self, sender, args) -> None:
-        if self.visible and not self._quitting:
-            self.visible = False
-            self._hidden_at = time.monotonic()
-            try:
-                self.native.Hide()
-            except Exception:  # noqa: BLE001
-                log.exception("auto hide")
+    def _look(self, sender, args) -> None:
+        """Hides the window when the user goes to another one. The Deactivate event is not used: it also comes for a
+        moment while the window opens, which closed it as soon as it appeared, and never to a window Windows did not
+        give the focus. The first second belongs to the opening: the focus is asked for again (a mouse press ends that
+        second). After it, two looks in a row outside the window hide it."""
+        if not self.visible or self._quitting:
+            self._watch.Stop()
+            return
+        hwnd, front = self.native.Handle.ToInt64(), user32.GetForegroundWindow()
+        if not front:
+            return
+        self._looks += 1
+        if self._looks <= OPENING_LOOKS and pressed():
+            self._looks = OPENING_LOOKS + 1
+        if front == hwnd or user32.GetAncestor(front, 3) == hwnd:      # GA_ROOTOWNER: a dialog of its own
+            self._owned, self._outside = True, 0
+            return
+        if self._looks <= OPENING_LOOKS:
+            take_focus(hwnd)
+            self._front = user32.GetForegroundWindow()
+            return
+        if not self._owned and front == self._front:
+            return                 # Windows never gave it the focus: it waits until the user goes to another window
+        self._outside += 1
+        if self._outside < 2:
+            return
+        self._watch.Stop()
+        self.visible = False
+        self._hidden_at = time.monotonic()
+        try:
+            self.native.Hide()
+        except Exception:  # noqa: BLE001
+            log.exception("auto hide")
 
     # ---------- actions (any thread) ----------
     def _invoke(self, action) -> None:
@@ -161,21 +215,17 @@ class Flyout:
             self.visible = True
             self.native.Show()
             self.native.Activate()
-            user32, hwnd = ctypes.windll.user32, wintypes.HWND(self.native.Handle.ToInt64())
-            user32.SetForegroundWindow(hwnd)
-            if user32.GetForegroundWindow() != hwnd.value:
-                # Windows refused the foreground (the request did not come from a click on this
-                # app). A tap on Alt lifts the refusal; without the foreground the flyout would
-                # not notice a click outside it and would stay open.
-                user32.keybd_event(0x12, 0, 0, 0)
-                user32.keybd_event(0x12, 0, 2, 0)
-                user32.SetForegroundWindow(hwnd)
+            self._owned, self._looks, self._outside, self._front = False, 0, 0, 0
+            pressed()                  # forgets the click that opened it
+            take_focus(self.native.Handle.ToInt64())
+            self._watch.Start()
         self._invoke(_show)
 
     def hide(self) -> None:
         def _hide():
             self.visible = False
             self._hidden_at = time.monotonic()
+            self._watch.Stop()
             self.native.Hide()
         self._invoke(_hide)
 
