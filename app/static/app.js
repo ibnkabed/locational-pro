@@ -39,7 +39,7 @@ function ask(text, initial) {
     const done = (value) => { $("ask").hidden = true; $("askyes").onclick = $("askno").onclick = input.onkeydown = null; resolve(value); };
     $("askyes").onclick = () => done(withInput ? input.value : true);
     $("askno").onclick = () => done(withInput ? null : false);
-    input.onkeydown = (e) => { if (e.key === "Enter") done(input.value); if (e.key === "Escape") done(null); };
+    input.onkeydown = (e) => { if (e.key === "Enter") done(input.value); };
   });
 }
 
@@ -346,10 +346,10 @@ $("pingo").addEventListener("click", async () => {
 $("star").addEventListener("click", () => { $("favpanel").hidden = !$("favpanel").hidden; $("results").hidden = true; if (!$("favpanel").hidden) loadFavs(); });
 $("favclose").addEventListener("click", () => { $("favpanel").hidden = true; });
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if (!$("ask").hidden) return;
+  if (e.key !== "Escape" || e.isComposing) return;
+  if (!$("ask").hidden) { $("askno").click(); return; }
+  const open = state.adding || !$("favpanel").hidden || !$("results").hidden || !$("devlist").hidden || !$("addmenu").hidden || lockOpen;
   if (state.adding) cancelAdd();
-  const open = !$("favpanel").hidden || !$("results").hidden || !$("devlist").hidden || !$("addmenu").hidden || lockOpen;
   $("favpanel").hidden = true; $("results").hidden = true; $("devlist").hidden = true; $("addmenu").hidden = true;
   if (lockOpen) { lockOpen = false; renderAccess(access); }
   if (!open) api("/api/window/hide", {}).catch(() => {});      // Esc with nothing open hides the flyout
