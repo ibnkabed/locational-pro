@@ -1,0 +1,12 @@
+{
+  "Desktop": {
+    "version": [
+      ["app/lpro/paths.py", "(?m)^VERSION = \"([^\"]+)\""],
+      ["tools/version_info.txt", "filevers=\\(([^)]+)\\)"],
+      ["tools/version_info.txt", "prodvers=\\(([^)]+)\\)"],
+      ["tools/version_info.txt", "'FileVersion', '([^']+)'"],
+      ["tools/version_info.txt", "'ProductVersion', '([^']+)'"]
+    ],
+    "paths": ["app", "mac", "requirements.txt", "tools/build.py", "tools/setup.iss", "tools/version_info.txt"]
+  }
+}
